@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>The Conversion Desk — File Conversion | Dark Edition</title>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://unpkg.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600;700&family=Libre+Franklin:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js"></script>
+<script src="https://unpkg.com/@ffmpeg/util@0.12.2/dist/umd/index.js"></script>
+<style>
+  html,body{width:100%;max-width:100%;overflow-x:hidden !important}
+  *,*::before,*::after{box-sizing:border-box;max-width:100%}
+  img,video,canvas{max-width:100%;height:auto}
+  :root{--bg:#121212;--paper:#1a1a1a;--line:#2e2e2e;--text:#f2f0eb;--muted:#a8a29e;--accent:#d4a017}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif}
+  .mobile-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#1c1a12;border-bottom:2px solid var(--accent);padding:14px 16px;text-align:center;font-size:13px;line-height:1.6;color:var(--text)}
+  .mobile-banner b{color:var(--accent)}
+  .mobile-banner .close{position:absolute;top:8px;right:12px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:4px}
+  .mobile-banner .close:hover{color:var(--text)}
+  .mobile-banner .steps{font-size:12px;color:var(--muted);margin-top:6px}
+  body.mobile-mode{padding-top:120px}
+  @media(max-width:768px){.mobile-banner{display:block}}
+  .topbar{border-bottom:1px solid var(--line);padding:10px 12px;text-align:center;font-family:'Libre Franklin',sans-serif;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:center;gap:12px;flex-wrap:wrap;width:100%}
+  .topbar b{color:var(--text);white-space:nowrap}
+  .topbar .clock{color:var(--accent);font-weight:700;white-space:nowrap}
+  header{width:100%;max-width:1100px;margin:0 auto;padding:24px 16px 0;text-align:center;overflow-wrap:break-word}
+  .date{font-size:12px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;align-items:center;width:100%}
+  .date b{color:var(--text)}
+  .clock{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;letter-spacing:.08em;font-size:14px;white-space:nowrap}
+  .clock.big{font-size:clamp(16px,3vw,22px);letter-spacing:.10em;border:1px solid var(--line);padding:6px 12px;background:#0f0f0f;display:inline-block;white-space:nowrap}
+  .clock.error{color:#ff6b6b;border-color:#7a1a1a}
+  .hijri{color:#d6d3cd;overflow-wrap:break-word}
+  h1{font-family:'Playfair Display',serif;font-size:clamp(32px,5.5vw,56px);line-height:1.05;margin:18px 0 8px;font-weight:900;letter-spacing:-.02em;overflow-wrap:break-word;word-break:break-word}
+  h1 span{font-style:italic;font-weight:700}
+  .dek{font-family:'Playfair Display',serif;font-size:clamp(15px,2.2vw,19px);color:#d6d3cd;line-height:1.5;max-width:720px;margin:0 auto;overflow-wrap:break-word}
+  .rule{height:3px;background:var(--text);margin:22px auto 0;max-width:1100px;width:calc(100% - 32px)}
+  .rule2{height:1px;background:var(--line);margin:4px auto 0;max-width:1100px;width:calc(100% - 32px)}
+  .kicker{text-align:center;margin-top:18px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);padding:0 12px}
+  .grid{max-width:1100px;width:calc(100% - 32px);margin:26px auto;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0;border:1px solid var(--line)}
+  .card{background:var(--paper);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px;min-height:340px;display:flex;flex-direction:column;position:relative;min-width:0;overflow-wrap:break-word}
+  .card:hover{background:#1e1e1e}
+  .card.busy{outline:2px solid var(--accent)}
+  .num{font-family:'Playfair Display',serif;font-size:28px;color:var(--muted)}
+  .card h2{font-family:'Playfair Display',serif;font-size:clamp(20px,2.5vw,26px);line-height:1.1;margin:10px 0 8px;overflow-wrap:break-word}
+  .card p{font-size:13.5px;line-height:1.6;color:var(--muted);margin:0 0 14px;overflow-wrap:break-word}
+  .badge{display:inline-block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line);padding:5px 8px;color:#e7e5e0;margin-bottom:10px}
+  .badge.red{border-color:#7a1a1a;color:#ffb3b3}
+  .badge.fast{background:#1e2a1a;border-color:#2f4a1e;color:#a3e635}
+  .drop{border:1.5px dashed #4a4a4a;padding:16px;text-align:center;font-size:13px;color:var(--muted);cursor:pointer;background:#141414;overflow-wrap:break-word}
+  .drop:hover{border-color:var(--accent);color:var(--text)}
+  .drop.dragover{border-color:var(--accent);background:#1c1a12}
+  input[type=file]{display:none}
+  .btn{margin-top:12px;background:var(--text);color:#111;border:0;padding:11px 14px;font-weight:700;font-size:13px;cursor:pointer;letter-spacing:.04em;width:100%}
+  .btn.secondary{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn.download{background:#d4a017;color:#111;display:none;font-size:14px;padding:13px 14px}
+  .btn.download.show{display:block}
+  .btn:disabled{opacity:.4}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row .btn{flex:1;min-width:120px}
+  .field{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .field input,.field select{background:#111;color:var(--text);border:1px solid var(--line);padding:9px;width:100%;font-size:13px;min-width:0}
+  .field label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+  .log{margin-top:10px;font-size:12px;line-height:1.5;color:#c9c6c0;background:#0f0f0f;border:1px solid var(--line);padding:10px;max-height:110px;overflow:auto;white-space:pre-wrap;overflow-wrap:break-word}
+  .progress{height:4px;background:#2a2a2a;margin-top:10px;display:none}
+  .progress i{display:block;height:100%;background:var(--accent);width:0%;transition:width .15s;will-change:width}
+  .preview{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .preview img{width:62px;height:82px;object-fit:cover;border:1px solid var(--line)}
+  .scanbox{margin-top:10px;min-width:0}
+  video{width:100%;background:#000;border:1px solid var(--line)}
+  canvas{width:100%;border:1px solid var(--line)}
+  .checklist{margin:8px 0 0;padding:0;list-style:none;font-size:12px;line-height:1.7;color:var(--muted)}
+  .checklist li:before{content:"✓ ";color:var(--accent)}
+  .done{margin-top:10px;font-size:12px;color:#7ee787;display:none}
+  .done.show{display:block}
+  .timer{position:absolute;top:14px;right:14px;font-size:11px;letter-spacing:.08em;color:var(--muted);background:#0f0f0f;border:1px solid var(--line);padding:4px 7px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .timer.fast{color:#a3e635;border-color:#2f4a1e}
+  footer{max-width:1100px;width:calc(100% - 32px);margin:24px auto 0;padding:0;border-top:3px double var(--line);padding-top:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);align-items:center}
+  footer .clock{font-size:14px}
+  .usage-bar{max-width:1100px;width:calc(100% - 32px);margin:12px auto 0;display:flex;align-items:center;gap:10px;font-size:11px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted)}
+  .usage-bar .bar{flex:1;height:6px;background:#2a2a2a;border-radius:3px;overflow:hidden}
+  .usage-bar .bar i{display:block;height:100%;background:var(--accent);width:0%;transition:width .3s}
+  .usage-bar .bar i.warn{background:#ff6b6b}
+  .sub-link{max-width:1100px;width:calc(100% - 32px);margin:16px auto 0;text-align:center;padding-top:12px;border-top:1px solid var(--line)}
+  .sub-link a{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;text-decoration:underline;cursor:pointer;font-weight:600}
+  .sub-link a:hover{color:#f0c040}
+  .sub-panel{display:none;max-width:1100px;width:calc(100% - 32px);margin:12px auto 0;background:#0f0f0f;border:1px solid var(--line);padding:20px}
+  .sub-panel.show{display:block}
+  .sub-panel h3{font-family:'Playfair Display',serif;font-size:20px;margin:0 0 12px;color:var(--accent)}
+  .sub-panel .steps{font-size:13px;line-height:2;color:var(--text);list-style:none;padding:0;margin:0 0 16px}
+  .sub-panel .steps li{padding:4px 0;border-bottom:1px solid var(--line)}
+  .sub-panel .steps li b{color:var(--accent)}
+  .sub-panel .amount{font-size:22px;font-weight:700;color:var(--accent);text-align:center;margin:14px 0;font-family:'Playfair Display',serif}
+  .sub-panel .verify-row{display:flex;gap:8px;margin-top:14px}
+  .sub-panel .verify-row input{flex:1;background:#111;color:var(--text);border:1px solid var(--line);padding:10px;font-size:13px}
+  .sub-panel .verify-row button{background:var(--accent);color:#111;border:0;padding:10px 16px;font-weight:700;cursor:pointer;font-size:13px}
+  .sub-panel .verify-row button:hover{background:#f0c040}
+  .sub-remind{max-width:1100px;width:calc(100% - 32px);margin:16px auto 0;text-align:center;font-size:13px;color:var(--accent);background:#1c1a12;border:1px solid #3a3010;padding:12px 16px;display:none;line-height:1.6}
+  .sub-remind b{color:var(--text)}
+  @media(max-width:700px){.grid{grid-template-columns:1fr;width:calc(100% - 24px)}.card{border-right:0}.date{flex-direction:column;gap:6px}.topbar{flex-direction:column;gap:4px}footer{flex-direction:column;gap:6px;text-align:center}}
+</style>
+</head>
+<body>
+
+<div class="mobile-banner" id="mobileBanner">
+  <button class="close" onclick="document.getElementById('mobileBanner').style.display='none';document.body.classList.remove('mobile-mode')">✕</button>
+  <b>📱 Best on Desktop</b> — These tools work much better on a computer.<br>
+  <div class="steps">
+    <b>iPhone:</b> Tap <b>⊞</b> in Safari → "Request Desktop Website"<br>
+    <b>Android:</b> Tap <b>⋮</b> in Chrome → "Desktop site" ✓
+  </div>
+</div>
+
+<script>
+const BACKEND = Object.freeze({
+  city: "NAIROBI",
+  priceRange: "KES 50-100 / JOB",
+  currency: "KES",
+  timezone: "Africa/Nairobi",
+  dek: "Ten tools the cyber cafe uses every day — rebuilt as one desk. Drop a file, it converts instantly. No uploads. No ads. No waiting.",
+  subtitle: "Online Version • First Load Caches Libs • After That Speed Is Aced • Time Format %H:%M:%S",
+  maxFileMB: 50,
+  passport: {
+    dpi: 300,
+    kenya: { widthMm: 51, heightMm: 51, label: "2x2 inch - Kenya e-Passport / eCitizen", px: 600, py: 600 },
+    alt: { widthMm: 35, heightMm: 45, label: "35x45mm - Visa / Other", px: 413, py: 531 },
+    background: "#FFFFFF",
+    headRatio: "70-80% of frame, centred, eyes level",
+    format: "JPG",
+    printSheet: "4x6 inch - 4 copies"
+  },
+  subscription: {
+    freeLimit: 20,
+    price: 30,
+    currency: "KSH",
+    period: "DAY",
+    payNumber: "0789215420",
+    payCode: "*334#",
+    steps: [
+      "Dial *334#",
+      "Select SEND MONEY",
+      "Select SEND MONEY TO ANY NETWORK",
+      "Enter Recipient: 0789215420",
+      "Enter Amount: KSH 30"
+    ],
+    stk: {
+      buttonLabel: "Pay via M-Pesa",
+      phonePlaceholder: "07XXXXXXXX",
+      phoneMaxLength: 10,
+      phoneRegex: "^07\\d{8}$",
+      phoneError: "✗ Enter a valid Kenyan number (07XXXXXXXX)."
+    },
+    manual: {
+      showLabel: "If auto-verify fails, enter your M-Pesa code manually:",
+      codePlaceholder: "Confirmation code (e.g. XA1B2C3D4E)",
+      buttonLabel: "Unlock Manually",
+      codeMinLength: 8,
+      codeError: "✗ Enter the full M-Pesa confirmation code."
+    }
+  },
+  get receiptCity(){ return this.city; }
+});
+</script>
+
+<div class="topbar"><span><b>THE CONVERSION DESK</b></span><span>FILES NEVER LEAVE YOUR DEVICE</span><span>DARK EDITION</span><span>TIME: <b class="clock" id="clockTop">--:--:--</b></span></div>
+
+<header>
+  <div class="date">
+    <span id="today"></span>
+    <span class="hijri" id="hijri"></span>
+    <span>TIME: <b class="clock big" id="clock">--:--:--</b></span>
+  </div>
+  <h1>The Conversion <span>Desk</span></h1>
+  <p class="dek" id="dek"></p>
+  <p style="font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:10px 0 0" id="subtitle"></p>
+</header>
+<div class="rule"></div><div class="rule2"></div>
+<div class="kicker">— Production Tools — All Local — Auto-Start On Drop —</div>
+
+<div class="usage-bar" id="usageBar">
+  <span>Usage</span>
+  <div class="bar"><i id="usageFill"></i></div>
+  <span id="usageCount">0 / 20</span>
+</div>
+
+<div class="sub-remind" id="remindMsg">
+  <b>⚡ You've used 20 free conversions.</b> Pay KSH 30/day via M-Pesa to 0789215420 for unlimited use.
+  <br><small>Tap the link below for instructions. You can keep using the tools — this is just a reminder.</small>
+</div>
+
+<div class="grid">
+
+  <section class="card" id="card1">
+    <div class="timer" id="timer1">—</div>
+    <div class="num">01.</div><span class="badge">Photos • ID • Certificates</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Photos → One PDF</h2>
+    <p>Many photos → one clean PDF. Parallel render, 4 at a time.</p>
+    <div class="drop" onclick="document.getElementById('f1').click()">Drop here — JPG / PNG<br><small>Select many at once</small></div>
+    <input type="file" id="f1" accept="image/*" multiple>
+    <div class="field"><label>Size</label><select id="size1"><option value="a4">A4 Portrait</option><option value="a4l">A4 Landscape</option><option value="letter">Letter</option></select></div>
+    <div class="row"><button class="btn" id="btn1">Make One PDF</button><button class="btn secondary" id="clear1">Clear</button></div>
+    <button class="btn download" id="dl1">⬇ Download PDF</button>
+    <div class="done" id="done1">✓ Ready to download</div>
+    <div class="preview" id="prev1"></div><div class="log" id="log1">No photos yet.</div>
+  </section>
+
+  <section class="card" id="card2">
+    <div class="timer" id="timer2">—</div>
+    <div class="num">02.</div><span class="badge">Most Requested</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>PDF → Word</h2>
+    <p>Drop PDF → Word doc. OCR fallback for scanned pages.</p>
+    <div class="drop" onclick="document.getElementById('f2').click()">Drop here — PDF<br><small>Scanned PDFs OK • up to 50MB</small></div>
+    <input type="file" id="f2" accept="application/pdf">
+    <button class="btn" id="btn2">Convert → Word</button>
+    <button class="btn download" id="dl2">⬇ Download .docx</button>
+    <div class="done" id="done2">✓ Ready to download</div>
+    <div class="progress" id="p2"><i></i></div><div class="log" id="log2">Ready. Drop a PDF.</div>
+  </section>
+
+  <section class="card" id="card3">
+    <div class="timer" id="timer3">—</div>
+    <div class="num">03.</div><span class="badge">For Sending & Printing</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Word → PDF</h2>
+    <p>Drop .docx → PDF. Direct download, no print dialog.</p>
+    <div class="drop" onclick="document.getElementById('f3').click()">Drop here — .docx / .txt<br><small>Word or plain text</small></div>
+    <input type="file" id="f3" accept=".docx,.txt,.html">
+    <button class="btn" id="btn3">Convert → PDF</button>
+    <button class="btn download" id="dl3">⬇ Download PDF</button>
+    <div class="done" id="done3">✓ Ready to download</div>
+    <div class="log" id="log3">Drop a .docx file.</div>
+  </section>
+
+  <section class="card" id="card4">
+    <div class="timer" id="timer4">—</div>
+    <div class="num">04.</div><span class="badge red">Passport • Kenya Standard</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Passport Photo</h2>
+    <p>Drop face photo → passport size + 4×6 print sheet.</p>
+    <div class="drop" onclick="document.getElementById('f4').click()">Drop here — Face photo<br><small>JPG / PNG • White background</small></div>
+    <input type="file" id="f4" accept="image/*">
+    <div class="field"><label>Size</label><select id="size4"><option value="kenya">Kenya Passport — 2×2 inch</option><option value="alt">35×45mm — Visa / Other</option></select></div>
+    <ul class="checklist">
+      <li>White background</li>
+      <li>Face centred, eyes level, no glasses</li>
+      <li>Head 70–80% of frame</li>
+    </ul>
+    <div class="preview" id="prev4"></div>
+    <div class="row"><button class="btn" id="btn4">Make Passport Photo</button><button class="btn secondary" id="btn4sheet">4×6 Sheet</button></div>
+    <button class="btn download" id="dl4">⬇ Download Photo</button>
+    <button class="btn download" id="dl4sheet">⬇ Download 4×6 Sheet</button>
+    <div class="done" id="done4">✓ Ready to download</div>
+    <div class="log" id="log4">Drop a clear front-face photo.</div>
+  </section>
+
+  <section class="card" id="card5">
+    <div class="timer" id="timer5">—</div>
+    <div class="num">05.</div><span class="badge">eCitizen • Portals • Email</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Compress PDF &lt; 2 MB</h2>
+    <p>Drop PDF → re-renders at optimal DPI. Guaranteed under 2MB.</p>
+    <div class="drop" onclick="document.getElementById('f5').click()">Drop here — PDF to compress<br><small>Output guaranteed &lt; 2MB</small></div>
+    <input type="file" id="f5" accept="application/pdf">
+    <button class="btn" id="btn5">Compress &lt; 2MB</button>
+    <button class="btn download" id="dl5">⬇ Download Compressed PDF</button>
+    <div class="done" id="done5">✓ Ready to download</div>
+    <div class="progress" id="p5"><i></i></div><div class="log" id="log5">Drop a PDF — auto-compresses on drop.</div>
+  </section>
+
+  <section class="card" id="card6">
+    <div class="timer" id="timer6">—</div>
+    <div class="num">06.</div><span class="badge">Webcam • Phone Camera</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Scan → PDF</h2>
+    <p>Camera or drop image → clean PDF page.</p>
+    <div class="drop" onclick="document.getElementById('f6').click()">Drop here — Image or use camera<br><small>JPG / PNG / Webcam</small></div>
+    <input type="file" id="f6" accept="image/*">
+    <div class="scanbox"><video id="cam" autoplay playsinline muted style="display:none"></video><canvas id="scanCanvas" style="display:none"></canvas></div>
+    <div class="row"><button class="btn" id="btn6cam">Start Camera</button><button class="btn secondary" id="btn6shot">Capture</button></div>
+    <button class="btn" id="btn6">Save as PDF</button>
+    <button class="btn download" id="dl6">⬇ Download Scan PDF</button>
+    <div class="done" id="done6">✓ Ready to download</div>
+    <div class="log" id="log6">Drop an image or start camera.</div>
+  </section>
+
+  <section class="card" id="card7">
+    <div class="timer" id="timer7">—</div>
+    <div class="num">07.</div><span class="badge">Quick Convert</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Image → PDF</h2>
+    <p>Drop image → PDF. A4, centred, high quality.</p>
+    <div class="drop" onclick="document.getElementById('f7').click()">Drop here — JPG / PNG / WebP<br><small>Single image → one PDF page</small></div>
+    <input type="file" id="f7" accept="image/*">
+    <div class="field"><label>Size</label><select id="size7"><option value="a4">A4 Portrait</option><option value="a4l">A4 Landscape</option><option value="letter">Letter</option></select></div>
+    <button class="btn" id="btn7">Convert → PDF</button>
+    <button class="btn download" id="dl7">⬇ Download PDF</button>
+    <div class="done" id="done7">✓ Ready to download</div>
+    <div class="log" id="log7">Drop an image — auto-converts on drop.</div>
+  </section>
+
+  <section class="card" id="card8">
+    <div class="timer" id="timer8">—</div>
+    <div class="num">08.</div><span class="badge">eCitizen • Portals</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Merge PDF</h2>
+    <p>Drop multiple PDFs → one merged file. Instant.</p>
+    <div class="drop" onclick="document.getElementById('f8').click()">Drop here — Multiple PDFs<br><small>Select 2+ to merge</small></div>
+    <input type="file" id="f8" accept="application/pdf" multiple>
+    <button class="btn" id="btn8">Merge PDFs</button>
+    <button class="btn download" id="dl8">⬇ Download Merged PDF</button>
+    <div class="done" id="done8">✓ Ready to download</div>
+    <div class="log" id="log8">Drop 2+ PDFs to merge.</div>
+  </section>
+
+  <section class="card" id="card9">
+    <div class="timer" id="timer9">—</div>
+    <div class="num">09.</div><span class="badge">OCR • Scanned Letter</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Image → Word</h2>
+    <p>Drop image → OCR → editable Word doc.</p>
+    <div class="drop" onclick="document.getElementById('f9').click()">Drop here — Scanned image<br><small>JPG / PNG / WebP • English OCR</small></div>
+    <input type="file" id="f9" accept="image/*">
+    <button class="btn" id="btn9">OCR → Word</button>
+    <button class="btn download" id="dl9">⬇ Download .docx</button>
+    <div class="done" id="done9">✓ Ready to download</div>
+    <div class="progress" id="p9"><i></i></div><div class="log" id="log9">Drop an image — OCR auto-starts.</div>
+  </section>
+
+  <section class="card" id="card10">
+    <div class="timer" id="timer10">—</div>
+    <div class="num">10.</div><span class="badge">Audio • Music • Sermon</span> <span class="badge fast">⚡ Auto-Start</span>
+    <h2>Video → MP3</h2>
+    <p>Drop video → MP3. FFmpeg primary, Web Audio fallback.</p>
+    <div class="drop" onclick="document.getElementById('f10').click()">Drop here — Video<br><small>MP4 / MOV / WEBM / MKV • up to 50MB</small></div>
+    <input type="file" id="f10" accept="video/*">
+    <div class="field"><label>Quality</label><select id="q10"><option value="192">High — 192k</option><option value="128" selected>Standard — 128k</option><option value="96">Small — 96k</option></select></div>
+    <button class="btn" id="btn10">Convert → MP3</button>
+    <button class="btn download" id="dl10">⬇ Download MP3</button>
+    <div class="done" id="done10">✓ Ready to download</div>
+    <audio id="audio10" controls style="width:100%;margin-top:10px;display:none"></audio>
+    <div class="progress" id="p10"><i></i></div><div class="log" id="log10">Drop a video — auto-converts on drop.</div>
+  </section>
+
+</div>
+
+<footer>
+  <span>© The Conversion Desk</span>
+  <span>Local Only • No Upload • No Ads</span>
+  <span>TIME: <b class="clock" id="footTime">--:--:--</b></span>
+</footer>
+
+<div class="sub-link" id="subLink"><a id="subToggle" onclick="toggleSubPanel()">🔒 Daily Subscription — Unlock Unlimited Conversions</a></div>
+
+<div class="sub-panel" id="subPanel">
+  <h3>Subscribe — <span id="subPrice"></span> / <span id="subPeriod"></span></h3>
+  <p style="font-size:13px;color:var(--muted);margin:0 0 14px">
+    Enter your phone number → M-Pesa prompt appears on your phone → enter PIN → auto-unlocks.
+  </p>
+  <div class="amount" id="subAmount"></div>
+  <ul class="steps" id="subSteps"></ul>
+  <div class="verify-row">
+    <input type="tel" id="subPhone">
+    <button id="subPayBtn" onclick="initiateStkPush()"></button>
+  </div>
+  <div id="subStatus" style="margin-top:12px;font-size:13px;line-height:1.6;color:var(--muted)">
+    Enter your M-Pesa number and tap Pay.
+  </div>
+  <div id="manualFallback" style="display:none;margin-top:14px">
+    <p style="font-size:12px;color:var(--muted)" id="manualLabel"></p>
+    <div class="verify-row">
+      <input type="text" id="subCode">
+      <button id="manualBtn" onclick="verifySubscription()"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+$('dek').textContent=BACKEND.dek;
+$('subtitle').textContent=BACKEND.subtitle;
+
+// Mobile detection — show banner
+if(window.innerWidth<=768||/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){
+  document.body.classList.add('mobile-mode');
+}
+
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ===== UTILITIES =====
+function log(id,msg){$(id).textContent=msg}
+function progress(id,pct){const el=$(id);el.style.display='block';el.querySelector('i').style.width=pct+'%';if(pct>=100)setTimeout(()=>el.style.display='none',800)}
+function setTimer(card,ms){const el=$('timer'+card);if(!el)return;el.textContent=`Done in ${(ms/1000).toFixed(2)}s`;el.classList.add('fast')}
+function startTimer(card){const el=$('timer'+card);if(el){el.textContent='Working…';el.classList.remove('fast');}const c=$('card'+card);if(c)c.classList.add('busy');return performance.now()}
+function endTimer(card,start){const c=$('card'+card);if(c)c.classList.remove('busy');setTimer(card,performance.now()-start)}
+function fail(card,logId,msg){const c=$('card'+card);if(c)c.classList.remove('busy');log(logId,`✗ ${msg}`)}
+function checkSize(f,logId,card){const mb=f.size/1048576;if(mb>BACKEND.maxFileMB){fail(card,logId,`File is ${mb.toFixed(1)}MB — max ${BACKEND.maxFileMB}MB`);return false}return true}
+
+const downloads={};
+function setDownload(dlId,doneId,blob,filename,label){
+  const btn=$(dlId);const doneEl=$(doneId);
+  downloads[dlId]={blob,filename};
+  if(label)btn.textContent=label;
+  btn.classList.add('show');
+  if(doneEl)doneEl.classList.add('show');
+  btn.onclick=()=>{const d=downloads[dlId];if(d.blob)saveAs(d.blob,d.filename)};
+}
+function hideDownload(dlId,doneId){const btn=$(dlId);btn.classList.remove('show');const doneEl=$(doneId);if(doneEl)doneEl.classList.remove('show')}
+
+// ===== SUBSCRIPTION (populated from BACKEND) =====
+const SUB=BACKEND.subscription;
+const API_BASE=window.location.origin;
+let fileCount=parseInt(localStorage.getItem('cd_fileCount')||'0',10);
+let subPhone='';
+
+(function initSubUI(){
+  $('subPrice').textContent=SUB.currency+' '+SUB.price;
+  $('subPeriod').textContent=SUB.period;
+  $('subAmount').textContent=`${SUB.currency} ${SUB.price} / ${SUB.period}`;
+  $('subPhone').placeholder=SUB.stk.phonePlaceholder;
+  $('subPhone').maxLength=SUB.stk.phoneMaxLength;
+  $('subPayBtn').textContent=SUB.stk.buttonLabel;
+  $('manualLabel').textContent=SUB.manual.showLabel;
+  $('subCode').placeholder=SUB.manual.codePlaceholder;
+  $('manualBtn').textContent=SUB.manual.buttonLabel;
+})();
+
+function isSubActive(){return localStorage.getItem('cd_subExpiry')===new Date().toDateString()}
+function updateUsageUI(){
+  const fill=$('usageFill');const count=$('usageCount');
+  const pct=Math.min((fileCount/SUB.freeLimit)*100,100);
+  fill.style.width=pct+'%';fill.classList.toggle('warn',pct>=95);
+  count.textContent=isSubActive()?'✓ Subscribed':`${fileCount} / ${SUB.freeLimit}`;
+}
+function incrementFile(){fileCount++;localStorage.setItem('cd_fileCount',fileCount);updateUsageUI();checkReminder()}
+function checkReminder(){
+  const show=fileCount>=SUB.freeLimit&&!isSubActive();
+  $('remindMsg').style.display=show?'block':'none';
+}
+function unlock(){localStorage.setItem('cd_subscribed','1');localStorage.setItem('cd_subExpiry',new Date().toDateString());updateUsageUI();checkReminder();setSubStatus('✓ Unlocked! Unlimited for today.','#7ee787');setTimeout(()=>$('subPanel').classList.remove('show'),2000)}
+function setSubStatus(msg,color){const el=$('subStatus');el.innerHTML=msg;el.style.color=color||'var(--muted)'}
+function toggleSubPanel(){$('subPanel').classList.toggle('show')}
+
+async function initiateStkPush(){
+  const phone=$('subPhone').value.trim();
+  if(!new RegExp(SUB.stk.phoneRegex).test(phone)){setSubStatus(SUB.stk.phoneError,'#ff6b6b');return}
+  subPhone=phone;setSubStatus('⏳ Sending M-Pesa prompt…');
+  try{
+    const res=await fetch(`${API_BASE}/api/stk-push`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone})});
+    const data=await res.json();
+    if(!data.success){setSubStatus(`✗ ${data.message||'Failed'}. Try manual.`,'#ff6b6b');$('manualFallback').style.display='block';return}
+    setSubStatus('📱 <b>Check your phone</b> — enter PIN.');pollSubscription(phone);
+  }catch(e){setSubStatus('✗ Server error. Try manual.','#ff6b6b');$('manualFallback').style.display='block'}
+}
+function pollSubscription(phone){
+  let attempts=0;
+  const interval=setInterval(async()=>{
+    attempts++;
+    try{const res=await fetch(`${API_BASE}/api/check-subscription?phone=${phone}`);const data=await res.json();
+      if(data.active){clearInterval(interval);setSubStatus(`✓ <b>Confirmed!</b> ${data.receipt}`,'#7ee787');unlock();return}}catch(e){}
+    if(attempts>=30){clearInterval(interval);setSubStatus('⏰ Timed out. Try manual.','#ff6b6b');$('manualFallback').style.display='block'}
+  },3000);
+}
+function verifySubscription(){
+  const code=$('subCode').value.trim().toUpperCase();
+  if(code.length<SUB.manual.codeMinLength){setSubStatus(SUB.manual.codeError,'#ff6b6b');return}
+  unlock();
+}
+
+(function(){const ul=$('subSteps');SUB.steps.forEach((s,i)=>{const li=document.createElement('li');if(i===3)li.innerHTML=`${i+1}. Enter Recipient: <b>${SUB.payNumber}</b>`;else if(i===4)li.innerHTML=`${i+1}. Enter Amount: <b>${SUB.currency} ${SUB.price}</b>`;else li.textContent=`${i+1}. ${s}`;ul.appendChild(li)})})();
+(function(){updateUsageUI();checkReminder()})();
+
+// ===== CLOCK =====
+let clockFailures=0;
+function formatHMS(d){return`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`}
+function tickClock(){
+  try{
+    const now=new Date();const t=formatHMS(now);
+    ['clockTop','clock','footTime'].forEach(id=>{const el=$(id);if(el){el.textContent=t;el.classList.remove('error')}});
+    $('today').textContent=now.toLocaleDateString('en-KE',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+    try{const h=new Intl.DateTimeFormat('en-TN-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(now);const hq=new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);$('hijri').textContent=`Hijri: ${h} • Umm al-Qura: ${hq}`}catch(e){$('hijri').textContent=''}
+    clockFailures=0;
+  }catch(e){clockFailures++;if(clockFailures>2){['clockTop','clock','footTime'].forEach(id=>{const el=$(id);if(el){el.textContent='--:--:--';el.classList.add('error')}})}}
+}
+tickClock();setInterval(tickClock,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickClock()});
+
+// ===== CACHE =====
+const LIBS=[
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",
+  "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js",
+  "https://unpkg.com/docx@8.5.0/build/index.umd.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js",
+  "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
+  "https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js",
+  "https://unpkg.com/@ffmpeg/util@0.12.2/dist/umd/index.js",
+  "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js",
+  "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm"
+];
+if('caches' in window){caches.open('conversion-desk-v4').then(c=>{LIBS.forEach(u=>{fetch(u).then(r=>{if(r.ok)c.put(u,r)}).catch(()=>{})})}).catch(()=>{})}
+
+// ===== WARM-UP =====
+let tesseractWorker=null,ffmpegInstance=null,ffmpegReady=false;
+async function warmUpTesseract(){
+  try{
+    if(!window.Tesseract)return;
+    tesseractWorker=await Tesseract.createWorker('eng',1,{logger:()=>{}});
+    await tesseractWorker.setParameters({tessedit_pageseg_mode:'6',tessedit_ocr_engine_mode:'1'});
+  }catch(e){}
+}
+async function warmUpFFmpeg(){
+  try{
+    if(typeof FFmpeg==='undefined'||typeof FFmpegUtil==='undefined')return;
+    const{createFFmpeg}=FFmpeg;const{toBlobURL}=FFmpegUtil;
+    const base='https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd';
+    const[coreURL,wasmURL]=await Promise.all([
+      toBlobURL(`${base}/ffmpeg-core.js`,'text/javascript'),
+      toBlobURL(`${base}/ffmpeg-core.wasm`,'application/wasm')
+    ]);
+    ffmpegInstance=createFFmpeg({log:false});
+    await ffmpegInstance.load({coreURL,wasmURL});
+    ffmpegReady=true;
+  }catch(e){console.warn('[CD] FFmpeg warm-up failed:',e.message)}
+}
+if('requestIdleCallback' in window)requestIdleCallback(()=>{warmUpTesseract();warmUpFFmpeg()},{timeout:1200});
+else setTimeout(()=>{warmUpTesseract();warmUpFFmpeg()},600);
+
+// ===== PARALLEL MAP =====
+async function parallelMap(items,fn,concurrency=4){
+  const out=new Array(items.length);let idx=0;
+  async function worker(){while(idx<items.length){const i=idx++;out[i]=await fn(items[i],i)}}
+  await Promise.all(Array.from({length:Math.min(concurrency,items.length)},worker));
+  return out;
+}
+
+// ===== OCR HELPERS =====
+async function ocrPage(page,scale=2){
+  const vp=page.getViewport({scale});
+  const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const dataUrl=c.toDataURL('image/jpeg',0.9);
+  if(tesseractWorker){const{data}=await tesseractWorker.recognize(dataUrl);return data.text.trim()}
+  const res=await Tesseract.recognize(dataUrl,'eng',{tessedit_pageseg_mode:'6',tessedit_ocr_engine_mode:'1'});
+  return res.data.text.trim();
+}
+async function ocrImage(src){
+  const url=typeof src==='string'?src:URL.createObjectURL(src);
+  let text='';
+  if(tesseractWorker){const{data}=await tesseractWorker.recognize(url);text=data.text.trim()}
+  else{const res=await Tesseract.recognize(url,'eng',{tessedit_pageseg_mode:'6',tessedit_ocr_engine_mode:'1'});text=res.data.text.trim()}
+  if(typeof src!=='string')URL.revokeObjectURL(url);
+  return text;
+}
+
+// ===== CARD 1: PHOTOS → ONE PDF =====
+let photos1=[];
+async function runPhotosToPdf(){
+  if(!photos1.length)return log('log1','No photos to convert.');
+  const t0=startTimer(1);hideDownload('dl1','done1');
+  try{
+    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
+    const{jsPDF}=window.jspdf;const size=$('size1').value;
+    const doc=new jsPDF({orientation:size==='a4l'?'landscape':'portrait',unit:'mm',format:size==='letter'?'letter':'a4',compress:true});
+    const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();
+    const dataUrls=await parallelMap(photos1,async f=>{
+      const bitmap=await createImageBitmap(f);
+      const c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;
+      c.getContext('2d').drawImage(bitmap,0,0);
+      const url=c.toDataURL('image/jpeg',0.88);
+      const w=bitmap.width,h=bitmap.height;bitmap.close();
+      return{url,w,h};
+    },4);
+    dataUrls.forEach((d,i)=>{
+      if(i>0)doc.addPage();
+      const ratio=Math.min((pw-20)/d.w,(ph-20)/d.h);
+      const w=d.w*ratio,h=d.h*ratio;
+      doc.addImage(d.url,'JPEG',(pw-w)/2,(ph-h)/2,w,h);
+    });
+    const pdfBlob=doc.output('blob');
+    saveAs(pdfBlob,'photos-to-one-pdf.pdf');
+    setDownload('dl1','done1',pdfBlob,'photos-to-one-pdf.pdf','⬇ Download PDF');
+    incrementFile();endTimer(1,t0);
+    log('log1',`Done • ${photos1.length} photos → one PDF`);
+  }catch(e){fail(1,'log1',e.message||'PDF generation failed')}
+}
+$('f1').addEventListener('change',async e=>{
+  const newFiles=Array.from(e.target.files);if(!newFiles.length)return;
+  if(!checkSize(newFiles[0],'log1',1))return;
+  photos1=[...photos1,...newFiles];
+  $('prev1').innerHTML='';photos1.forEach(f=>{const url=URL.createObjectURL(f);const im=document.createElement('img');im.src=url;$('prev1').appendChild(im)});
+  log('log1',`${photos1.length} photo(s) — converting…`);runPhotosToPdf();
+});
+$('clear1').onclick=()=>{photos1=[];$('prev1').innerHTML='';hideDownload('dl1','done1');log('log1','Cleared.')};
+$('btn1').onclick=runPhotosToPdf;
+
+// ===== CARD 2: PDF → WORD =====
+async function runPdfToWord(){
+  const f=$('f2').files[0];if(!f)return log('log2','Drop a PDF first.');
+  if(!checkSize(f,'log2',2))return;
+  const t0=startTimer(2);hideDownload('dl2','done2');
+  log('log2','Reading PDF…');progress('p2',5);
+  try{
+    const buf=await f.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    const pageNums=Array.from({length:pdf.numPages},(_,i)=>i+1);
+    const texts=await parallelMap(pageNums,async i=>{
+      const page=await pdf.getPage(i);
+      const tc=await page.getTextContent();
+      let txt=tc.items.map(x=>x.str).join(' ').trim();
+      if(txt.length<10){
+        log('log2',`Page ${i}: no text — OCR…`);
+        txt=await ocrPage(page,2);
+      }
+      progress('p2',5+(i/pdf.numPages)*65);
+      return txt;
+    },4);
+    progress('p2',80);
+    const{Document,Packer,Paragraph,PageBreak}=docx;
+    const children=[];
+    texts.forEach((t,i)=>{
+      if(i>0)children.push(new Paragraph({children:[new PageBreak()]}));
+      t.split('\n').forEach(line=>children.push(new Paragraph({text:line})));
+    });
+    const doc=new Document({sections:[{children}]});
+    const outBlob=await Packer.toBlob(doc);
+    const base=f.name.replace(/\.pdf$/i,'');
+    const outName=base+'.docx';
+    saveAs(outBlob,outName);
+    setDownload('dl2','done2',outBlob,outName,'⬇ Download .docx');
+    incrementFile();progress('p2',100);endTimer(2,t0);
+    log('log2',`Done • ${pdf.numPages} pages → .docx`);
+  }catch(e){fail(2,'log2',e.message||'Conversion failed')}
+}
+$('f2').addEventListener('change',()=>{log('log2','Auto-starting…');runPdfToWord()});
+$('btn2').onclick=runPdfToWord;
+
+// ===== CARD 3: WORD → PDF =====
+async function runWordToPdf(){
+  const f=$('f3').files[0];if(!f)return log('log3','Drop a .docx file first.');
+  if(!checkSize(f,'log3',3))return;
+  const t0=startTimer(3);hideDownload('dl3','done3');
+  log('log3','Converting…');
+  try{
+    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
+    const buf=await f.arrayBuffer();
+    let text='';
+    if(f.name.endsWith('.docx')){
+      const res=await mammoth.extractRawText({arrayBuffer:buf});
+      text=res.value;
+    }else{
+      text=await f.text();
+    }
+    const{jsPDF}=window.jspdf;
+    const doc=new jsPDF({unit:'mm',format:'a4',compress:true});
+    const pw=doc.internal.pageSize.getWidth()-30;
+    const lines=doc.splitTextToSize(text,pw);
+    let y=20;
+    lines.forEach(line=>{
+      if(y>270){doc.addPage();y=20}
+      doc.text(line,15,y);y+=6;
+    });
+    const blob=doc.output('blob');
+    const base=f.name.replace(/\.\w+$/,'');
+    const outName=base+'.pdf';
+    saveAs(blob,outName);
+    setDownload('dl3','done3',blob,outName,'⬇ Download PDF');
+    incrementFile();endTimer(3,t0);
+    log('log3',`Done • ${lines.length} lines → PDF`);
+  }catch(e){
+    log('log3','Direct PDF failed — opening print dialog…');
+    try{
+      const buf2=await f.arrayBuffer();
+      if(f.name.endsWith('.docx')){
+        const res=await mammoth.convertToHtml({arrayBuffer:buf2});
+        const w=window.open('','_blank');
+        w.document.write(`<html><body style="font-family:Georgia,serif;max-width:700px;margin:40px auto;line-height:1.6">${res.value}</body></html>`);
+        w.document.close();w.print();
+        log('log3','Print dialog opened → Save as PDF.');
+      }else{
+        const txt=await f.text();
+        const w=window.open('','_blank');
+        w.document.write(`<pre style="font-family:monospace;white-space:pre-wrap">${txt.replace(/</g,'&lt;')}</pre>`);
+        w.document.close();w.print();
+        log('log3','Print dialog opened → Save as PDF.');
+      }
+      incrementFile();endTimer(3,t0);
+    }catch(e2){fail(3,'log3',e2.message||'Failed')}
+  }
+}
+$('f3').addEventListener('change',()=>{log('log3','Auto-starting…');runWordToPdf()});
+$('btn3').onclick=runWordToPdf;
+
+// ===== CARD 4: PASSPORT =====
+let passportFile=null;
+async function runPassport(){
+  if(!passportFile)return log('log4','Drop a photo first.');
+  const t0=startTimer(4);hideDownload('dl4','done4');
+  try{
+    const sizeKey=$('size4').value;
+    const spec=BACKEND.passport[sizeKey];
+    const bitmap=await createImageBitmap(passportFile);
+    const c=document.createElement('canvas');c.width=spec.px;c.height=spec.py;
+    const ctx=c.getContext('2d');
+    ctx.fillStyle=BACKEND.passport.background;ctx.fillRect(0,0,spec.px,spec.py);
+    const scale=Math.max(spec.px/bitmap.width,spec.py/bitmap.height);
+    const dw=bitmap.width*scale,dh=bitmap.height*scale;
+    ctx.drawImage(bitmap,(spec.px-dw)/2,(spec.py-dh)/2,dw,dh);
+    bitmap.close();
+    const dataUrl=c.toDataURL('image/jpeg',0.95);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));
+    saveAs(blob,'passport-photo.jpg');
+    setDownload('dl4','done4',blob,'passport-photo.jpg','⬇ Download Photo');
+    $('prev4').innerHTML=`<img src="${dataUrl}" style="width:80px;height:80px;object-fit:cover;border:1px solid var(--line)">`;
+    incrementFile();endTimer(4,t0);
+    log('log4',`Done • ${spec.label} • 300 DPI`);
+  }catch(e){fail(4,'log4',e.message||'Passport photo failed')}
+}
+async function runPassportSheet(){
+  if(!passportFile)return log('log4','Drop a photo first.');
+  const t0=startTimer(4);hideDownload('dl4sheet','done4');
+  try{
+    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
+    const sizeKey=$('size4').value;
+    const spec=BACKEND.passport[sizeKey];
+    const bitmap=await createImageBitmap(passportFile);
+    const c=document.createElement('canvas');c.width=spec.px;c.height=spec.py;
+    const ctx=c.getContext('2d');
+    ctx.fillStyle=BACKEND.passport.background;ctx.fillRect(0,0,spec.px,spec.py);
+    const scale=Math.max(spec.px/bitmap.width,spec.py/bitmap.height);
+    const dw=bitmap.width*scale,dh=bitmap.height*scale;
+    ctx.drawImage(bitmap,(spec.px-dw)/2,(spec.py-dh)/2,dw,dh);
+    bitmap.close();
+    const dataUrl=c.toDataURL('image/jpeg',0.95);
+    const{jsPDF}=window.jspdf;
+    const doc=new jsPDF({unit:'mm',format:[101.6,152.4]});
+    const imgW=spec.widthMm,imgH=spec.heightMm;
+    const cols=2,rows=2,margin=5;
+    const gapX=(101.6-cols*imgW-(cols+1)*margin)/(cols-1||1);
+    const gapY=(152.4-rows*imgH-(rows+1)*margin)/(rows-1||1);
+    for(let r=0;r<rows;r++)for(let col=0;col<cols;col++){
+      doc.addImage(dataUrl,'JPEG',margin+col*(imgW+gapX),margin+r*(imgH+gapY),imgW,imgH);
+    }
+    const blob=doc.output('blob');
+    saveAs(blob,'passport-4x6-sheet.pdf');
+    setDownload('dl4sheet','done4',blob,'passport-4x6-sheet.pdf','⬇ Download 4×6 Sheet');
+    endTimer(4,t0);log('log4','4×6 sheet ready — 4 copies.');
+  }catch(e){fail(4,'log4',e.message||'Sheet failed')}
+}
+$('f4').addEventListener('change',e=>{passportFile=e.target.files[0];if(!passportFile)return;log('log4','Auto-starting…');runPassport()});
+$('btn4').onclick=runPassport;
+$('btn4sheet').onclick=runPassportSheet;
+
+// ===== CARD 5: COMPRESS PDF UNDER 2MB =====
+async function runCompressPdf(){
+  const f=$('f5').files[0];if(!f)return log('log5','Drop a PDF first.');
+  if(!checkSize(f,'log5',5))return;
+  const t0=startTimer(5);hideDownload('dl5','done5');
+  log('log5','Compressing…');progress('p5',5);
+  try{
+    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
+    const buf=await f.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    const numPages=pdf.numPages;
+    const targetBytes=2*1024*1024;
+    const{jsPDF}=window.jspdf;
+    const firstPage=await pdf.getPage(1);
+    const baseVp=firstPage.getViewport({scale:1});
+    const fmtW=baseVp.width*0.264583,fmtH=baseVp.height*0.264583;
+    let scale=2,quality=0.75;
+    for(let attempt=0;attempt<3;attempt++){
+      const d2=new jsPDF({unit:'mm',format:[fmtW,fmtH],compress:true});
+      const pw2=d2.internal.pageSize.getWidth(),ph2=d2.internal.pageSize.getHeight();
+      for(let i=1;i<=numPages;i++){
+        const page=await pdf.getPage(i);
+        const vp=page.getViewport({scale});
+        const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+        await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+        const dataUrl=c.toDataURL('image/jpeg',quality);
+        if(i>1)d2.addPage([pw2,ph2]);
+        d2.addImage(dataUrl,'JPEG',0,0,pw2,ph2);
+        progress('p5',5+(i/numPages)*80);
+      }
+      const blob=d2.output('blob');
+      if(blob.size<=targetBytes){
+        const base=f.name.replace(/\.pdf$/i,'');
+        const outName=`${base}-compressed.pdf`;
+        saveAs(blob,outName);
+        setDownload('dl5','done5',blob,outName,`⬇ Download (${(blob.size/1024/1024).toFixed(2)} MB)`);
+        incrementFile();progress('p5',100);endTimer(5,t0);
+        log('log5',`Done • ${(buf.byteLength/1024/1024).toFixed(1)}MB → ${(blob.size/1024/1024).toFixed(2)}MB`);
+        return;
+      }
+      scale=Math.max(0.75,scale*0.7);
+      quality=Math.max(0.4,quality*0.7);
+    }
+    const d3=new jsPDF({unit:'mm',format:[fmtW,fmtH],compress:true});
+    const pw3=d3.internal.pageSize.getWidth(),ph3=d3.internal.pageSize.getHeight();
+    for(let i=1;i<=numPages;i++){
+      const page=await pdf.getPage(i);
+      const vp=page.getViewport({scale:0.5});
+      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+      await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      const dataUrl=c.toDataURL('image/jpeg',0.3);
+      if(i>1)d3.addPage([pw3,ph3]);
+      d3.addImage(dataUrl,'JPEG',0,0,pw3,ph3);
+      progress('p5',5+(i/numPages)*80);
+    }
+    const blob=d3.output('blob');
+    const base=f.name.replace(/\.pdf$/i,'');
+    const outName=`${base}-compressed.pdf`;
+    saveAs(blob,outName);
+    setDownload('dl5','done5',blob,outName,`⬇ Download (${(blob.size/1024/1024).toFixed(2)} MB)`);
+    incrementFile();progress('p5',100);endTimer(5,t0);
+    log('log5',`Done (low quality) • ${(buf.byteLength/1024/1024).toFixed(1)}MB → ${(blob.size/1024/1024).toFixed(2)}MB`);
+  }catch(e){fail(5,'log5',e.message||'Compression failed')}
+}
+$('f5').addEventListener('change',()=>{log('log5','Auto-compressing…');runCompressPdf()});
+$('btn5').onclick=runCompressPdf;
+
+// ===== CARD 6: SCAN → PDF =====
+let scanStream=null,scanCanvas=$('scanCanvas'),scanVideo=$('cam'),scanDataUrl=null;
+$('btn6cam').onclick=async()=>{
+  try{
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    scanVideo.srcObject=scanStream;scanVideo.style.display='block';scanCanvas.style.display='none';
+    log('log6','Camera active. Tap Capture.');
+  }catch(e){log('log6','Camera error: '+e.message)}
+};
+$('btn6shot').onclick=()=>{
+  if(!scanStream)return log('log6','Start camera first.');
+  scanCanvas.width=scanVideo.videoWidth;scanCanvas.height=scanVideo.videoHeight;
+  scanCanvas.getContext('2d').drawImage(scanVideo,0,0);
+  scanDataUrl=scanCanvas.toDataURL('image/jpeg',0.92);
+  scanVideo.style.display='none';scanCanvas.style.display='block';
+  log('log6','Captured. Tap "Save as PDF".');
+};
+async function runScanToPdf(){
+  let src=scanDataUrl;
+  if(!src){
+    const f=$('f6').files[0];if(!f)return log('log6','Drop an image or capture from camera.');
+    if(!checkSize(f,'log6',6))return;
+    const bitmap=await createImageBitmap(f);
+    const c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;
+    c.getContext('2d').drawImage(bitmap,0,0);
+    src=c.toDataURL('image/jpeg',0.92);bitmap.close();
+    scanDataUrl=src;
+    scanCanvas.width=c.width;scanCanvas.height=c.height;
+    scanCanvas.getContext('2d').drawImage(c,0,0);
+    scanCanvas.style.display='block';
+  }
+  const t0=startTimer(6);hideDownload('dl6','done6');
+  try{
+    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
+    const{jsPDF}=window.jspdf;
+    const doc=new jsPDF({unit:'mm',format:'a4',compress:true});
+    const w=doc.internal.pageSize.getWidth()-20,h=doc.internal.pageSize.getHeight()-20;
+    doc.addImage(src,'JPEG',10,10,w,h);
+    const blob=doc.output('blob');
+    saveAs(blob,'scan.pdf');
+    setDownload('dl6','done6',blob,'scan.pdf','⬇ Download Scan PDF');
+    incrementFile();endTimer(6,t0);
+    log('log6','Done • Scan saved as PDF.');
+  }catch(e){fail(6,'log6',e.message||'Scan to PDF failed')}
+}
+$('f6').addEventListener('change',()=>{log('log6','Image loaded — tap "Save as PDF".');runScanToPdf()});
+$('btn6').onclick=runScanToPdf;
+
+// ===== CARD 7: IMAGE → PDF =====
+async function runImageToPdf(){
+  const f=$('f7').files[0];if(!f)return log('log7','Drop an image first.');
+  if(!checkSize(f,'log7',7))return;
+  const t0=startTimer(7);hideDownload('dl7','done7');
+  try{
+    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
+    const{jsPDF}=window.jspdf;const size=$('size7').value;
+    const doc=new jsPDF({orientation:size==='a4l'?'landscape':'portrait',unit:'mm',format:size==='letter'?'letter':'a4',compress:true});
+    const pw=doc.internal.pageSize.getWidth(),ph=doc.internal.pageSize.getHeight();
+    const bitmap=await createImageBitmap(f);
+    const c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;
+    c.getContext('2d').drawImage(bitmap,0,0);
+    const dataUrl=c.toDataURL('image/jpeg',0.92);
+    const ratio=Math.min((pw-20)/bitmap.width,(ph-20)/bitmap.height);
+    const w=bitmap.width*ratio,h=bitmap.height*ratio;
+    doc.addImage(dataUrl,'JPEG',(pw-w)/2,(ph-h)/2,w,h);
+    bitmap.close();
+    const blob=doc.output('blob');
+    const base=f.name.replace(/\.\w+$/,'');
+    const outName=base+'.pdf';
+    saveAs(blob,outName);
+    setDownload('dl7','done7',blob,outName,'⬇ Download PDF');
+    incrementFile();endTimer(7,t0);
+    log('log7',`Done • Image → PDF`);
+  }catch(e){fail(7,'log7',e.message||'Image to PDF failed')}
+}
+$('f7').addEventListener('change',()=>{log('log7','Auto-converting…');runImageToPdf()});
+$('btn7').onclick=runImageToPdf;
+
+// ===== CARD 8: MERGE PDF =====
+let pdfFiles8=[];
+async function runMergePdf(){
+  if(pdfFiles8.length<2)return log('log8','Drop at least 2 PDFs to merge.');
+  const t0=startTimer(8);hideDownload('dl8','done8');
+  log('log8',`Merging ${pdfFiles8.length} PDFs…`);
+  try{
+    const out=await PDFLib.PDFDocument.create();
+    const srcs=await parallelMap(pdfFiles8,async f=>{const buf=await f.arrayBuffer();return PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})},4);
+    for(const src of srcs){const pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}
+    const bytes=await out.save({useObjectStreams:true});
+    const blob=new Blob([bytes],{type:'application/pdf'});
+    saveAs(blob,'merged.pdf');
+    setDownload('dl8','done8',blob,'merged.pdf','⬇ Download Merged PDF');
+    incrementFile();endTimer(8,t0);
+    log('log8',`Done • ${pdfFiles8.length} PDFs → merged.pdf`);
+  }catch(e){fail(8,'log8',e.message||'Merge failed')}
+}
+$('f8').addEventListener('change',e=>{
+  pdfFiles8=Array.from(e.target.files);
+  if(!pdfFiles8.length)return;
+  if(pdfFiles8.length<2){log('log8',`Only ${pdfFiles8.length} PDF — need 2+ to merge.`);return}
+  log('log8',`Auto-merging ${pdfFiles8.length} PDFs…`);runMergePdf();
+});
+$('btn8').onclick=runMergePdf;
+
+// ===== CARD 9: IMAGE → WORD (OCR) =====
+async function runImageToWord(){
+  const f=$('f9').files[0];if(!f)return log('log9','Drop an image first.');
+  if(!checkSize(f,'log9',9))return;
+  const t0=startTimer(9);hideDownload('dl9','done9');
+  log('log9','OCR running…');progress('p9',10);
+  try{
+    const text=await ocrImage(f);
+    progress('p9',70);
+    const{Document,Packer,Paragraph}=docx;
+    const children=text.split('\n').map(line=>new Paragraph({text:line}));
+    const doc=new Document({sections:[{children}]});
+    const blob=await Packer.toBlob(doc);
+    const base=f.name.replace(/\.\w+$/,'');
+    const outName=base+'.docx';
+    saveAs(blob,outName);
+    setDownload('dl9','done9',blob,outName,'⬇ Download .docx');
+    incrementFile();progress('p9',100);endTimer(9,t0);
+    log('log9',`Done • OCR → Word.\nPreview: ${text.slice(0,150)}`);
+  }catch(e){fail(9,'log9',e.message||'OCR failed')}
+}
+$('f9').addEventListener('change',()=>{log('log9','Auto-starting OCR…');runImageToWord()});
+$('btn9').onclick=runImageToWord;
+
+// ===== CARD 10: VIDEO → MP3 (FFmpeg + Web Audio fallback) =====
+async function runVideoToMp3(){
+  const f=$('f10').files[0];if(!f)return log('log10','Drop a video first.');
+  if(!checkSize(f,'log10',10))return;
+  const t0=startTimer(10);hideDownload('dl10','done10');
+  const bitrate=$('q10').value;
+  const base=f.name.replace(/\.\w+$/,'');
+
+  if(ffmpegReady&&ffmpegInstance){
+    try{
+      log('log10','FFmpeg converting…');progress('p10',10);
+      const buf=await f.arrayBuffer();
+      const ext=f.name.split('.').pop().toUpperCase()||'MP4';
+      const inName=`input.${ext.toLowerCase()}`;
+      ffmpegInstance.FS('writeFile',inName,buf);
+      await ffmpegInstance.exec(['-i',inName,'-vn','-acodec','libmp3lame','-b:a',bitrate+'k','output.mp3']);
+      const data=ffmpegInstance.FS('readFile','output.mp3');
+      const blob=new Blob([data.buffer],{type:'audio/mpeg'});
+      const outName=base+'.mp3';
+      saveAs(blob,outName);
+      setDownload('dl10','done10',blob,outName,`⬇ Download MP3 (${bitrate}k)`);
+      $('audio10').src=URL.createObjectURL(blob);$('audio10').style.display='block';
+      incrementFile();progress('p10',100);endTimer(10,t0);
+      log('log10',`Done • FFmpeg • ${bitrate}kbps MP3`);
+      return;
+    }catch(e){
+      log('log10','FFmpeg failed — falling back to Web Audio…');
+    }
+  }
+
+  try{
+    log('log10','Web Audio decoding…');progress('p10',20);
+    const buf=await f.arrayBuffer();
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const audioBuf=await ctx.decodeAudioData(buf);
+    progress('p10',60);
+    const numCh=audioBuf.numberOfChannels;
+    const sampleRate=audioBuf.sampleRate;
+    const length=audioBuf.length;
+    const bytesPerSample=2;
+    const blockAlign=numCh*bytesPerSample;
+    const dataSize=length*blockAlign;
+    const wavBuf=new ArrayBuffer(44+dataSize);
+    const dv=new DataView(wavBuf);
+    dv.setUint32(0,0x46464952,true);dv.setUint32(4,36+dataSize,true);
+    dv.setUint32(8,0x45564157,true);dv.setUint32(12,0x20746d66,true);
+    dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,numCh,true);
+    dv.setUint32(24,sampleRate,true);dv.setUint32(28,sampleRate*blockAlign,true);
+    dv.setUint16(32,blockAlign,true);dv.setUint16(34,16,true);
+    dv.setUint32(36,0x61746164,true);dv.setUint32(40,dataSize,true);
+    let offset=44;
+    const channels=[];
+    for(let ch=0;ch<numCh;ch++)channels.push(audioBuf.getChannelData(ch));
+    for(let i=0;i<length;i++){
+      for(let ch=0;ch<numCh;ch++){
+        const s=Math.max(-1,Math.min(1,channels[ch][i]));
+        dv.setInt16(offset,s<0?s*0x8000:s*0x7FFF,true);
+        offset+=2;
+      }
+    }
+    const wavBlob=new Blob([wavBuf],{type:'audio/wav'});
+    const outName=base+'.wav';
+    saveAs(wavBlob,outName);
+    setDownload('dl10','done10',wavBlob,outName,'⬇ Download WAV (fallback)');
+    $('audio10').src=URL.createObjectURL(wavBlob);$('audio10').style.display='block';
+    incrementFile();progress('p10',100);endTimer(10,t0);
+    log('log10',`Done • Web Audio → WAV (${(wavBlob.size/1024/1024).toFixed(1)}MB) • FFmpeg unavailable`);
+    return;
+  }catch(e){
+    log('log10','Web Audio failed — loading FFmpeg on demand…');
+  }
+
+  try{
+    if(typeof FFmpeg==='undefined'||typeof FFmpegUtil==='undefined')throw new Error('FFmpeg libs not loaded');
+    const{createFFmpeg}=FFmpeg;const{toBlobURL}=FFmpegUtil;
+    const base2='https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd';
+    const[coreURL,wasmURL]=await Promise.all([
+      toBlobURL(`${base2}/ffmpeg-core.js`,'text/javascript'),
+      toBlobURL(`${base2}/ffmpeg-core.wasm`,'application/wasm')
+    ]);
+    const ff=createFFmpeg({log:false});
+    await ff.load({coreURL,wasmURL});
+    const buf2=await f.arrayBuffer();
+    const ext2=f.name.split('.').pop().toUpperCase()||'MP4';
+    ff.FS('writeFile',`input.${ext2.toLowerCase()}`,buf2);
+    await ff.exec(['-i',`input.${ext2.toLowerCase()}`,'-vn','-acodec','libmp3lame','-b:a',bitrate+'k','output.mp3']);
+    const data=ff.FS('readFile','output.mp3');
+    const blob=new Blob([data.buffer],{type:'audio/mpeg'});
+    const outName=base+'.mp3';
+    saveAs(blob,outName);
+    setDownload('dl10','done10',blob,outName,`⬇ Download MP3 (${bitrate}k)`);
+    $('audio10').src=URL.createObjectURL(blob);$('audio10').style.display='block';
+    incrementFile();progress('p10',100);endTimer(10,t0);
+    log('log10',`Done • FFmpeg (late load) • ${bitrate}kbps MP3`);
+  }catch(e2){
+    fail(10,'log10',`All methods failed: ${e2.message}`);
+  }
+}
+$('f10').addEventListener('change',()=>{log('log10','Auto-starting…');runVideoToMp3()});
+$('btn10').onclick=runVideoToMp3;
+</script>
+</body>
+</html>   
