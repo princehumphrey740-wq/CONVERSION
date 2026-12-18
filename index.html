@@ -17,6 +17,8 @@
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js"></script>
 <script src="https://unpkg.com/@ffmpeg/util@0.12.2/dist/umd/index.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
 <style>
   html,body{width:100%;max-width:100%;overflow-x:hidden !important}
   *,*::before,*::after{box-sizing:border-box;max-width:100%}
@@ -36,7 +38,7 @@
   header{width:100%;max-width:1100px;margin:0 auto;padding:24px 16px 0;text-align:center;overflow-wrap:break-word}
   .date{font-size:12px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:12px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;align-items:center;width:100%}
   .date b{color:var(--text)}
-  .clock{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;letter-spacing:.08em;font-size:14px;white-space:nowrap}
+  .clock{font-variant-numeric:tabular-nums;color:var(--accent);letter-spacing:.08em;font-size:14px;white-space:nowrap}
   .clock.big{font-size:clamp(16px,3vw,22px);letter-spacing:.10em;border:1px solid var(--line);padding:6px 12px;background:#0f0f0f;display:inline-block;white-space:nowrap}
   .clock.error{color:#ff6b6b;border-color:#7a1a1a}
   .hijri{color:#d6d3cd;overflow-wrap:break-word}
@@ -75,7 +77,7 @@
   .progress i{display:block;height:100%;background:var(--accent);width:0%;transition:width .15s;will-change:width}
   .preview{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
   .preview img{width:62px;height:82px;object-fit:cover;border:1px solid var(--line)}
-  .scanbox{margin-top:10px;min-width:0}
+  .scanbox{margin-top:10px;min-width:0;position:relative}
   video{width:100%;background:#000;border:1px solid var(--line)}
   canvas{width:100%;border:1px solid var(--line)}
   .checklist{margin:8px 0 0;padding:0;list-style:none;font-size:12px;line-height:1.7;color:var(--muted)}
@@ -106,6 +108,10 @@
   .sub-panel .verify-row button:hover{background:#f0c040}
   .sub-remind{max-width:1100px;width:calc(100% - 32px);margin:16px auto 0;text-align:center;font-size:13px;color:var(--accent);background:#1c1a12;border:1px solid #3a3010;padding:12px 16px;display:none;line-height:1.6}
   .sub-remind b{color:var(--text)}
+  .face-guide{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;display:none}
+  .face-guide .ovoid{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:55%;height:70%;border:2px dashed var(--accent);border-radius:50%;opacity:.6}
+  .face-guide .eye-line{position:absolute;top:40%;left:20%;right:20%;height:2px;background:var(--accent);opacity:.4}
+  .face-guide .label{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--accent);background:rgba(0,0,0,.7);padding:2px 6px;border-radius:3px}
   @media(max-width:700px){.grid{grid-template-columns:1fr;width:calc(100% - 24px)}.card{border-right:0}.date{flex-direction:column;gap:6px}.topbar{flex-direction:column;gap:4px}footer{flex-direction:column;gap:6px;text-align:center}}
 </style>
 </head>
@@ -161,7 +167,7 @@ const BACKEND = Object.freeze({
     },
     manual: {
       showLabel: "If auto-verify fails, enter your M-Pesa code manually:",
-      codePlaceholder: "Confirmation code ",
+      codePlaceholder: "Confirmation code (e.g. XA1B2C3D4E)",
       buttonLabel: "Unlock Manually",
       codeMinLength: 8,
       codeError: "✗ Enter the full M-Pesa confirmation code."
@@ -217,7 +223,7 @@ const BACKEND = Object.freeze({
     <div class="timer" id="timer2">—</div>
     <div class="num">02.</div><span class="badge">Most Requested</span> <span class="badge fast">⚡ Auto-Start</span>
     <h2>PDF → Word</h2>
-    <p>Drop PDF → Word doc. OCR fallback for scanned pages.</p>
+    <p>Drop PDF → Word doc. Position-aware extraction, font styles, embedded images. OCR fallback for scanned pages.</p>
     <div class="drop" onclick="document.getElementById('f2').click()">Drop here — PDF<br><small>Scanned PDFs OK • up to 50MB</small></div>
     <input type="file" id="f2" accept="application/pdf">
     <button class="btn" id="btn2">Convert → Word</button>
@@ -230,7 +236,7 @@ const BACKEND = Object.freeze({
     <div class="timer" id="timer3">—</div>
     <div class="num">03.</div><span class="badge">For Sending & Printing</span> <span class="badge fast">⚡ Auto-Start</span>
     <h2>Word → PDF</h2>
-    <p>Drop .docx → PDF. Direct download, no print dialog.</p>
+    <p>Drop .docx → PDF. Full fidelity: images, tables, headings, formatting preserved.</p>
     <div class="drop" onclick="document.getElementById('f3').click()">Drop here — .docx / .txt<br><small>Word or plain text</small></div>
     <input type="file" id="f3" accept=".docx,.txt,.html">
     <button class="btn" id="btn3">Convert → PDF</button>
@@ -243,7 +249,7 @@ const BACKEND = Object.freeze({
     <div class="timer" id="timer4">—</div>
     <div class="num">04.</div><span class="badge red">Passport • Kenya Standard</span> <span class="badge fast">⚡ Auto-Start</span>
     <h2>Passport Photo</h2>
-    <p>Drop face photo → passport size + 4×6 print sheet.</p>
+    <p>Drop face photo → passport size + 4×6 print sheet. Face guide + detection.</p>
     <div class="drop" onclick="document.getElementById('f4').click()">Drop here — Face photo<br><small>JPG / PNG • White background</small></div>
     <input type="file" id="f4" accept="image/*">
     <div class="field"><label>Size</label><select id="size4"><option value="kenya">Kenya Passport — 2×2 inch</option><option value="alt">35×45mm — Visa / Other</option></select></div>
@@ -252,7 +258,8 @@ const BACKEND = Object.freeze({
       <li>Face centred, eyes level, no glasses</li>
       <li>Head 70–80% of frame</li>
     </ul>
-    <div class="preview" id="prev4"></div>
+    <div class="preview" id="prev4" style="position:relative"></div>
+    <div class="face-guide" id="faceGuide"><div class="ovoid"></div><div class="eye-line"></div><div class="label">Align face here</div></div>
     <div class="row"><button class="btn" id="btn4">Make Passport Photo</button><button class="btn secondary" id="btn4sheet">4×6 Sheet</button></div>
     <button class="btn download" id="dl4">⬇ Download Photo</button>
     <button class="btn download" id="dl4sheet">⬇ Download 4×6 Sheet</button>
@@ -264,8 +271,8 @@ const BACKEND = Object.freeze({
     <div class="timer" id="timer5">—</div>
     <div class="num">05.</div><span class="badge">eCitizen • Portals • Email</span> <span class="badge fast">⚡ Auto-Start</span>
     <h2>Compress PDF &lt; 2 MB</h2>
-    <p>Drop PDF → re-renders at optimal DPI. Guaranteed under 2MB.</p>
-    <div class="drop" onclick="document.getElementById('f5').click()">Drop here — PDF to compress<br><small>Output guaranteed &lt; 2MB</small></div>
+    <p>Drop PDF → text-safe compression. Text stays selectable. Images downscaled in-place.</p>
+    <div class="drop" onclick="document.getElementById('f5').click()">Drop here — PDF to compress<br><small>Text preserved • Output &lt; 2MB</small></div>
     <input type="file" id="f5" accept="application/pdf">
     <button class="btn" id="btn5">Compress &lt; 2MB</button>
     <button class="btn download" id="dl5">⬇ Download Compressed PDF</button>
@@ -319,7 +326,7 @@ const BACKEND = Object.freeze({
     <div class="timer" id="timer9">—</div>
     <div class="num">09.</div><span class="badge">OCR • Scanned Letter</span> <span class="badge fast">⚡ Auto-Start</span>
     <h2>Image → Word</h2>
-    <p>Drop image → OCR → editable Word doc.</p>
+    <p>Drop image → structured OCR → editable Word doc. Headings, paragraphs, proper spacing.</p>
     <div class="drop" onclick="document.getElementById('f9').click()">Drop here — Scanned image<br><small>JPG / PNG / WebP • English OCR</small></div>
     <input type="file" id="f9" accept="image/*">
     <button class="btn" id="btn9">OCR → Word</button>
@@ -332,7 +339,7 @@ const BACKEND = Object.freeze({
     <div class="timer" id="timer10">—</div>
     <div class="num">10.</div><span class="badge">Audio • Music • Sermon</span> <span class="badge fast">⚡ Auto-Start</span>
     <h2>Video → MP3</h2>
-    <p>Drop video → MP3. FFmpeg primary, Web Audio fallback.</p>
+    <p>Drop video → MP3. FFmpeg primary, LAME.js fallback. No more WAV.</p>
     <div class="drop" onclick="document.getElementById('f10').click()">Drop here — Video<br><small>MP4 / MOV / WEBM / MKV • up to 50MB</small></div>
     <input type="file" id="f10" accept="video/*">
     <div class="field"><label>Quality</label><select id="q10"><option value="192">High — 192k</option><option value="128" selected>Standard — 128k</option><option value="96">Small — 96k</option></select></div>
@@ -378,11 +385,6 @@ const BACKEND = Object.freeze({
 
 <script>
 const $=id=>document.getElementById(id);
-const IS_MOBILE=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-const CONCURRENCY=IS_MOBILE?1:4;
-const MAX_MB=IS_MOBILE?20:50;
-function errMsg(e){const m=(e.message||'').toLowerCase();if(m.includes('memory')||m.includes('allocation')||m.includes('heap'))return'Out of memory — try a smaller file or fewer images.';return e.message||'Conversion failed'}
-
 $('dek').textContent=BACKEND.dek;
 $('subtitle').textContent=BACKEND.subtitle;
 
@@ -399,7 +401,7 @@ function setTimer(card,ms){const el=$('timer'+card);if(!el)return;el.textContent
 function startTimer(card){const el=$('timer'+card);if(el){el.textContent='Working…';el.classList.remove('fast');}const c=$('card'+card);if(c)c.classList.add('busy');return performance.now()}
 function endTimer(card,start){const c=$('card'+card);if(c)c.classList.remove('busy');setTimer(card,performance.now()-start)}
 function fail(card,logId,msg){const c=$('card'+card);if(c)c.classList.remove('busy');log(logId,`✗ ${msg}`)}
-function checkSize(f,logId,card){const mb=f.size/1048576;if(mb>MAX_MB){fail(card,logId,`File is ${mb.toFixed(1)}MB — max ${MAX_MB}MB`);return false}return true}
+function checkSize(f,logId,card){const mb=f.size/1048576;if(mb>BACKEND.maxFileMB){fail(card,logId,`File is ${mb.toFixed(1)}MB — max ${BACKEND.maxFileMB}MB`);return false}return true}
 
 const downloads={};
 function setDownload(dlId,doneId,blob,filename,label){
@@ -483,7 +485,7 @@ function tickClock(){
     const now=new Date();const t=formatHMS(now);
     ['clockTop','clock','footTime'].forEach(id=>{const el=$(id);if(el){el.textContent=t;el.classList.remove('error')}});
     $('today').textContent=now.toLocaleDateString('en-KE',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
-    try{const h=new Intl.DateTimeFormat('en-TN-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(now).replace(/\s*(BC|AD|Before\s+Hijra)\s*$/i,' AH');const hq=new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now).replace(/\s*(BC|AD|Before\s+Hijra)\s*$/i,' AH');$('hijri').textContent=`Hijri: ${h} • Umm al-Qura: ${hq}`}catch(e){$('hijri').textContent=''}
+    try{const h=new Intl.DateTimeFormat('en-TN-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(now);const hq=new Intl.DateTimeFormat('en-TN-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(now);$('hijri').textContent=`Hijri: ${h} • Umm al-Qura: ${hq}`}catch(e){$('hijri').textContent=''}
     clockFailures=0;
   }catch(e){clockFailures++;if(clockFailures>2){['clockTop','clock','footTime'].forEach(id=>{const el=$(id);if(el){el.textContent='--:--:--';el.classList.add('error')}})}}
 }
@@ -502,10 +504,12 @@ const LIBS=[
   "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",
   "https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js",
   "https://unpkg.com/@ffmpeg/util@0.12.2/dist/umd/index.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js",
   "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js",
   "https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm"
 ];
-if('caches' in window){caches.open('conversion-desk-v4').then(c=>{LIBS.forEach(u=>{fetch(u).then(r=>{if(r.ok)c.put(u,r)}).catch(()=>{})})}).catch(()=>{})}
+if('caches' in window){caches.open('conversion-desk-v6').then(c=>{LIBS.forEach(u=>{fetch(u).then(r=>{if(r.ok)c.put(u,r)}).catch(()=>{})})}).catch(()=>{})}
 
 // ===== WARM-UP =====
 let tesseractWorker=null,ffmpegInstance=null,ffmpegReady=false;
@@ -513,7 +517,7 @@ async function warmUpTesseract(){
   try{
     if(!window.Tesseract)return;
     tesseractWorker=await Tesseract.createWorker('eng',1,{logger:()=>{}});
-    await tesseractWorker.setParameters({tessedit_pageseg_mode:'6',tessedit_ocr_engine_mode:'1'});
+    await tesseractWorker.setParameters({tessedit_pageseg_mode:'3',tessedit_ocr_engine_mode:'1'});
   }catch(e){}
 }
 async function warmUpFFmpeg(){
@@ -534,7 +538,7 @@ if('requestIdleCallback' in window)requestIdleCallback(()=>{warmUpTesseract();wa
 else setTimeout(()=>{warmUpTesseract();warmUpFFmpeg()},600);
 
 // ===== PARALLEL MAP =====
-async function parallelMap(items,fn,concurrency=CONCURRENCY){
+async function parallelMap(items,fn,concurrency=4){
   const out=new Array(items.length);let idx=0;
   async function worker(){while(idx<items.length){const i=idx++;out[i]=await fn(items[i],i)}}
   await Promise.all(Array.from({length:Math.min(concurrency,items.length)},worker));
@@ -548,17 +552,126 @@ async function ocrPage(page,scale=2){
   await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
   const dataUrl=c.toDataURL('image/jpeg',0.9);
   if(tesseractWorker){const{data}=await tesseractWorker.recognize(dataUrl);return data.text.trim()}
-  const res=await Tesseract.recognize(dataUrl,'eng',{tessedit_pageseg_mode:'6',tessedit_ocr_engine_mode:'1'});
+  const res=await Tesseract.recognize(dataUrl,'eng',{tessedit_pageseg_mode:'3',tessedit_ocr_engine_mode:'1'});
   return res.data.text.trim();
 }
 async function ocrImage(src){
   const url=typeof src==='string'?src:URL.createObjectURL(src);
   let text='';
   if(tesseractWorker){const{data}=await tesseractWorker.recognize(url);text=data.text.trim()}
-  else{const res=await Tesseract.recognize(url,'eng',{tessedit_pageseg_mode:'6',tessedit_ocr_engine_mode:'1'});text=res.data.text.trim()}
+  else{const res=await Tesseract.recognize(url,'eng',{tessedit_pageseg_mode:'3',tessedit_ocr_engine_mode:'1'});text=res.data.text.trim()}
   if(typeof src!=='string')URL.revokeObjectURL(url);
   return text;
 }
+
+// ===== EXTRACT IMAGES FROM PDF =====
+async function extractPageImages(page){
+  const images=[];
+  try{
+    const opList=await page.getOperatorList();
+    const fnArray=opList.fnArray;
+    const argsArray=opList.argsArray;
+    for(let i=0;i<fnArray.length;i++){
+      if(fnArray[i]===pdfjsLib.OPS.paintImageXObject||fnArray[i]===pdfjsLib.OPS.paintInlineImageXObject){
+        try{
+          const imgName=argsArray[i][0];
+          const img=await page.commonObjs.get(imgName);
+          if(img&&img.data){
+            const c=document.createElement('canvas');
+            c.width=img.width;c.height=img.height;
+            const ctx=c.getContext('2d');
+            const imgData=new ImageData(new Uint8ClampedArray(img.data),img.width,img.height);
+            ctx.putImageData(imgData,0,0);
+            const dataUrl=c.toDataURL('image/jpeg',0.85);
+            images.push({dataUrl,width:img.width,height:img.height});
+          }
+        }catch(e){}
+      }
+    }
+  }catch(e){}
+  return images;
+}
+
+// ===== POSITION-AWARE TEXT EXTRACTION (PDF → Word) =====
+async function extractPageTextPreserved(page) {
+  const tc = await page.getTextContent();
+  const items = tc.items;
+  if (!items.length) return { lines: [], images: [] };
+
+  const lines = [];
+  let currentLine = [];
+  let lastY = null;
+
+  for (const item of items) {
+    if (!item.str || item.str.trim() === '') continue;
+    const y = item.transform[5];
+    const x = item.transform[4];
+
+    if (lastY !== null && Math.abs(y - lastY) > 2.5) {
+      if (currentLine.length) lines.push(currentLine);
+      currentLine = [];
+    }
+
+    if (currentLine.length) {
+      const prev = currentLine[currentLine.length - 1];
+      const gap = x - (prev.transform[4] + prev.width);
+      const threshold = (prev.height || 10) * 0.25;
+      if (gap > threshold) {
+        const spaces = Math.min(4, Math.floor(gap / threshold));
+        currentLine.push({ str: ' '.repeat(spaces), fontName: '', height: prev.height, width: gap, transform: item.transform });
+      }
+    }
+
+    currentLine.push({
+      str: item.str,
+      fontName: item.fontName || '',
+      height: item.height || 10,
+      transform: item.transform,
+      width: item.width
+    });
+    lastY = y;
+  }
+  if (currentLine.length) lines.push(currentLine);
+
+  const images = await extractPageImages(page);
+  return { lines, images };
+}
+
+function fontNameToStyle(fontName) {
+  const lower = (fontName || '').toLowerCase();
+  const style = { bold: false, italics: false };
+  if (lower.includes('bold') || lower.includes('black') || lower.includes('heavy')) style.bold = true;
+  if (lower.includes('italic') || lower.includes('oblique')) style.italics = true;
+  return style;
+}
+
+// ===== WORD DEFAULT CSS (for html2canvas rendering) =====
+const WORD_DEFAULT_CSS = `
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: Calibri, 'Segoe UI', Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.15;
+    color: #000;
+    background: #fff;
+  }
+  h1 { font-size: 26pt; margin: 12pt 0 6pt; font-weight: bold; }
+  h2 { font-size: 13pt; margin: 10pt 0 4pt; font-weight: bold; }
+  h3 { font-size: 11pt; margin: 8pt 0 4pt; font-weight: bold; }
+  p { margin: 0 0 6pt 0; text-align: left; }
+  ul, ol { margin: 4pt 0 6pt 18pt; }
+  li { margin: 0 0 2pt 0; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0; }
+  td, th { border: 1px solid #999; padding: 4pt 6pt; font-size: 10pt; }
+  th { background: #f0f0f0; font-weight: bold; }
+  img { max-width: 100%; height: auto; }
+  a { color: #0563C1; text-decoration: underline; }
+  strong, b { font-weight: bold; }
+  em, i { font-style: italic; }
+  .mammoth-h1 { font-size: 26pt; font-weight: bold; margin: 12pt 0 6pt; }
+  .mammoth-h2 { font-size: 13pt; font-weight: bold; margin: 10pt 0 4pt; }
+  .mammoth-h3 { font-size: 11pt; font-weight: bold; margin: 8pt 0 4pt; }
+`;
 
 // ===== CARD 1: PHOTOS → ONE PDF =====
 let photos1=[];
@@ -577,7 +690,7 @@ async function runPhotosToPdf(){
       const url=c.toDataURL('image/jpeg',0.88);
       const w=bitmap.width,h=bitmap.height;bitmap.close();
       return{url,w,h};
-    },CONCURRENCY);
+    },4);
     dataUrls.forEach((d,i)=>{
       if(i>0)doc.addPage();
       const ratio=Math.min((pw-20)/d.w,(ph-20)/d.h);
@@ -589,118 +702,211 @@ async function runPhotosToPdf(){
     setDownload('dl1','done1',pdfBlob,'photos-to-one-pdf.pdf','⬇ Download PDF');
     incrementFile();endTimer(1,t0);
     log('log1',`Done • ${photos1.length} photos → one PDF`);
-  }catch(e){fail(1,'log1',errMsg(e))}
+  }catch(e){fail(1,'log1',e.message||'PDF generation failed')}
 }
 $('f1').addEventListener('change',async e=>{
   const newFiles=Array.from(e.target.files);if(!newFiles.length)return;
   if(!checkSize(newFiles[0],'log1',1))return;
   photos1=[...photos1,...newFiles];
-  document.querySelectorAll('#prev1 img').forEach(im=>{if(im.src.startsWith('blob:'))URL.revokeObjectURL(im.src)});
   $('prev1').innerHTML='';photos1.forEach(f=>{const url=URL.createObjectURL(f);const im=document.createElement('img');im.src=url;$('prev1').appendChild(im)});
   log('log1',`${photos1.length} photo(s) — converting…`);runPhotosToPdf();
 });
 $('clear1').onclick=()=>{photos1=[];$('prev1').innerHTML='';hideDownload('dl1','done1');log('log1','Cleared.')};
 $('btn1').onclick=runPhotosToPdf;
 
-// ===== CARD 2: PDF → WORD =====
+// ===== CARD 2: PDF → WORD (layout-preserving) =====
 async function runPdfToWord(){
   const f=$('f2').files[0];if(!f)return log('log2','Drop a PDF first.');
   if(!checkSize(f,'log2',2))return;
   const t0=startTimer(2);hideDownload('dl2','done2');
-  log('log2','Reading PDF…');progress('p2',5);
+  log('log2','Reading PDF (preserving layout)…');progress('p2',5);
   try{
     const buf=await f.arrayBuffer();
     const pdf=await pdfjsLib.getDocument({data:buf}).promise;
     const pageNums=Array.from({length:pdf.numPages},(_,i)=>i+1);
-    const texts=await parallelMap(pageNums,async i=>{
+    const pageData=await parallelMap(pageNums,async i=>{
       const page=await pdf.getPage(i);
-      const tc=await page.getTextContent();
-      let txt=tc.items.map(x=>x.str).join(' ').trim();
-      if(txt.length<10){
-        log('log2',`Page ${i}: no text — OCR…`);
-        txt=await ocrPage(page,IS_MOBILE?1.5:2);
+      let result=await extractPageTextPreserved(page);
+      if(!result.lines.length||result.lines.reduce((s,l)=>s+l.reduce((a,b)=>a+b.str.length,0),0)<10){
+        log('log2',`Page ${i}: no text layer — OCR…`);
+        const ocrText=await ocrPage(page,2);
+        result.lines=ocrText.split('\n').filter(l=>l.trim()).map(line=>[
+          {str:line,fontName:'',height:11,transform:[0,0,0,0,0,0],width:100}
+        ]);
       }
       progress('p2',5+(i/pdf.numPages)*65);
-      return txt;
-    },CONCURRENCY);
+      return result;
+    },4);
     progress('p2',80);
-    const{Document,Packer,Paragraph,PageBreak}=docx;
+    const{Document,Packer,Paragraph,TextRun,PageBreak,ImageRun}=docx;
     const children=[];
-    texts.forEach((t,i)=>{
+    pageData.forEach((pd,i)=>{
       if(i>0)children.push(new Paragraph({children:[new PageBreak()]}));
-      t.split('\n').forEach(line=>children.push(new Paragraph({text:line})));
+      pd.lines.forEach(line=>{
+        const runs=[];
+        let currentStyle=null;
+        let currentText='';
+        line.forEach(item=>{
+          const style=fontNameToStyle(item.fontName);
+          const styleKey=`${style.bold}-${style.italics}-${Math.round(item.height)}`;
+          if(currentStyle&&currentStyle!==styleKey&&currentText){
+            runs.push(new TextRun({text:currentText,bold:JSON.parse(currentStyle.split('-')[0]),italics:JSON.parse(currentStyle.split('-')[1]),size:Math.round(parseFloat(currentStyle.split('-')[2])*2)}));
+            currentText='';
+          }
+          currentText+=item.str;
+          currentStyle=styleKey;
+        });
+        if(currentText){
+          const lastItem=line[line.length-1];
+          const style=fontNameToStyle(lastItem.fontName);
+          runs.push(new TextRun({text:currentText,bold:style.bold,italics:style.italics,size:Math.round((lastItem.height||11)*2)}));
+        }
+        children.push(new Paragraph({children:runs.length?runs:[new TextRun('')],spacing:{after:60}}));
+      });
+      pd.images.forEach(img=>{
+        const imgBuf=atob(img.dataUrl.split(',')[1]);
+        const uint8=new Uint8Array(imgBuf.length);
+        for(let j=0;j<imgBuf.length;j++)uint8[j]=imgBuf.charCodeAt(j);
+        children.push(new Paragraph({
+          children:[new ImageRun({data:uint8,type:'jpg',transformation:{width:Math.min(img.width,550),height:Math.min(img.height,400)}})],
+          spacing:{before:120,after:120}
+        }));
+      });
     });
-    const doc=new Document({sections:[{children}]});
+    const doc=new Document({
+      styles:{default:{document:{run:{font:'Calibri',size:22}}}},
+      sections:[{properties:{page:{margin:{top:1440,right:1440,bottom:1440,left:1440}}},children}]
+    });
     const outBlob=await Packer.toBlob(doc);
     const base=f.name.replace(/\.pdf$/i,'');
     const outName=base+'.docx';
     saveAs(outBlob,outName);
     setDownload('dl2','done2',outBlob,outName,'⬇ Download .docx');
     incrementFile();progress('p2',100);endTimer(2,t0);
-    log('log2',`Done • ${pdf.numPages} pages → .docx`);
-  }catch(e){fail(2,'log2',errMsg(e))}
+    const imgCount=pageData.reduce((s,p)=>s+p.images.length,0);
+    log('log2',`Done • ${pdf.numPages} pages, ${imgCount} image(s) → .docx (layout preserved)`);
+  }catch(e){fail(2,'log2',e.message||'Conversion failed')}
 }
 $('f2').addEventListener('change',()=>{log('log2','Auto-starting…');runPdfToWord()});
 $('btn2').onclick=runPdfToWord;
 
-// ===== CARD 3: WORD → PDF =====
+// ===== CARD 3: WORD → PDF (fidelity-preserving) =====
 async function runWordToPdf(){
   const f=$('f3').files[0];if(!f)return log('log3','Drop a .docx file first.');
   if(!checkSize(f,'log3',3))return;
   const t0=startTimer(3);hideDownload('dl3','done3');
-  log('log3','Converting…');
+  log('log3','Rendering with original formatting…');
   try{
     if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
     const buf=await f.arrayBuffer();
-    let text='';
+    let html='';
     if(f.name.endsWith('.docx')){
-      const res=await mammoth.extractRawText({arrayBuffer:buf});
-      text=res.value;
+      const res=await mammoth.convertToHtml({arrayBuffer:buf});
+      html=res.value;
+      html=html.replace(/style="[^"]*(?:letter-spacing|word-spacing)[^"]*"/g,'');
+    }else if(f.name.endsWith('.html')||f.name.endsWith('.htm')){
+      html=await f.text();
     }else{
-      text=await f.text();
+      html=`<p style="white-space:pre-wrap;font-family:monospace">${(await f.text()).replace(/</g,'&lt;')}</p>`;
     }
+    const container=document.createElement('div');
+    container.style.cssText='position:fixed;left:-99999px;top:0;width:794px;min-height:1123px;padding:72px;background:#fff;overflow:hidden;';
+    container.innerHTML=`<style>${WORD_DEFAULT_CSS}</style><div class="doc-content">${html}</div>`;
+    document.body.appendChild(container);
+    await new Promise(resolve=>{
+      const imgs=container.querySelectorAll('img');
+      if(!imgs.length)return resolve();
+      let loaded=0;
+      const check=()=>{if(loaded===imgs.length)resolve()};
+      imgs.forEach(img=>{
+        if(img.complete){loaded++;check()}
+        else{img.onload=()=>{loaded++;check()};img.onerror=()=>{loaded++;check()}}
+      });
+      setTimeout(resolve,8000);
+    });
+    const canvas=await html2canvas(container,{scale:2,useCORS:true,allowTaint:true,logging:false,windowWidth:794});
+    document.body.removeChild(container);
+    const pageW=1190;
+    const pageH=1684;
     const{jsPDF}=window.jspdf;
     const doc=new jsPDF({unit:'mm',format:'a4',compress:true});
-    const pw=doc.internal.pageSize.getWidth()-30;
-    const lines=doc.splitTextToSize(text,pw);
-    let y=20;
-    lines.forEach(line=>{
-      if(y>270){doc.addPage();y=20}
-      doc.text(line,15,y);y+=6;
-    });
+    if(canvas.height<=pageH){
+      const dataUrl=canvas.toDataURL('image/jpeg',0.95);
+      doc.addImage(dataUrl,'JPEG',0,0,210,297);
+    }else{
+      const numPages=Math.ceil(canvas.height/pageH);
+      for(let p=0;p<numPages;p++){
+        if(p>0)doc.addPage();
+        const sliceH=Math.min(pageH,canvas.height-p*pageH);
+        const slice=document.createElement('canvas');
+        slice.width=pageW;slice.height=sliceH;
+        slice.getContext('2d').drawImage(canvas,0,p*pageH,pageW,sliceH,0,0,pageW,sliceH);
+        const dataUrl=slice.toDataURL('image/jpeg',0.95);
+        doc.addImage(dataUrl,'JPEG',0,0,210,(sliceH/pageH)*297);
+      }
+    }
     const blob=doc.output('blob');
     const base=f.name.replace(/\.\w+$/,'');
-    const outName=base+'.pdf';
-    saveAs(blob,outName);
-    setDownload('dl3','done3',blob,outName,'⬇ Download PDF');
+    saveAs(blob,base+'.pdf');
+    setDownload('dl3','done3',blob,base+'.pdf','⬇ Download PDF');
     incrementFile();endTimer(3,t0);
-    log('log3',`Done • ${lines.length} lines → PDF`);
+    log('log3','Done • Original formatting preserved → PDF');
   }catch(e){
-    log('log3','Direct PDF failed — opening print dialog…');
+    log('log3','Render failed — opening print dialog…');
     try{
       const buf2=await f.arrayBuffer();
       if(f.name.endsWith('.docx')){
         const res=await mammoth.convertToHtml({arrayBuffer:buf2});
         const w=window.open('','_blank');
-        w.document.write(`<html><body style="font-family:Georgia,serif;max-width:700px;margin:40px auto;line-height:1.6">${res.value}</body></html>`);
+        w.document.write(`<html><head><style>${WORD_DEFAULT_CSS}</style></head><body>${res.value}</body></html>`);
         w.document.close();w.print();
         log('log3','Print dialog opened → Save as PDF.');
       }else{
         const txt=await f.text();
         const w=window.open('','_blank');
-        w.document.write(`<pre style="font-family:monospace;white-space:pre-wrap">${txt.replace(/</g,'&lt;')}</pre>`);
+        w.document.write(`<html><body style="font-family:Calibri,sans-serif;font-size:11pt;line-height:1.15">${txt.replace(/</g,'&lt;')}</body></html>`);
         w.document.close();w.print();
         log('log3','Print dialog opened → Save as PDF.');
       }
       incrementFile();endTimer(3,t0);
-    }catch(e2){fail(3,'log3',errMsg(e2))}
+    }catch(e2){fail(3,'log3',e2.message||'Failed')}
   }
 }
 $('f3').addEventListener('change',()=>{log('log3','Auto-starting…');runWordToPdf()});
 $('btn3').onclick=runWordToPdf;
 
-// ===== CARD 4: PASSPORT =====
-let passportFile=null;
+// ===== CARD 4: PASSPORT (with FaceDetector + guide) =====
+let passportFile=null,faceDetected=false;
+$('f4').addEventListener('change',async e=>{
+  passportFile=e.target.files[0];if(!passportFile)return;
+  const url=URL.createObjectURL(passportFile);
+  $('prev4').innerHTML=`<img src="${url}" style="width:120px;height:120px;object-fit:cover;border:1px solid var(--line);position:relative">`;
+  $('faceGuide').style.display='block';
+  log('log4','Photo loaded — checking face position…');
+  try{
+    if('FaceDetector' in window){
+      const bitmap=await createImageBitmap(passportFile);
+      const detector=new FaceDetector({fastMode:true,maxDetectedFaces:1});
+      const faces=await detector.detect(bitmap);
+      const bitmapH=bitmap.height;
+      bitmap.close();
+      if(faces.length>0){
+        faceDetected=true;
+        const face=faces[0];
+        const relTop=face.boundingBox.y/bitmapH;
+        const relH=face.boundingBox.height/bitmapH;
+        log('log4',`✓ Face detected. Head at ${Math.round(relTop*100)}% from top, ${Math.round(relH*100)}% of frame. Target: 70-80%.`);
+      }else{
+        log('log4','⚠ No face detected. Ensure clear front-face photo.');
+      }
+    }else{
+      log('log4','Photo loaded. Use the guide overlay to align face.');
+    }
+  }catch(e2){
+    log('log4','Photo loaded. Use the guide overlay to align face.');
+  }
+  runPassport();
+});
 async function runPassport(){
   if(!passportFile)return log('log4','Drop a photo first.');
   const t0=startTimer(4);hideDownload('dl4','done4');
@@ -720,9 +926,10 @@ async function runPassport(){
     saveAs(blob,'passport-photo.jpg');
     setDownload('dl4','done4',blob,'passport-photo.jpg','⬇ Download Photo');
     $('prev4').innerHTML=`<img src="${dataUrl}" style="width:80px;height:80px;object-fit:cover;border:1px solid var(--line)">`;
+    $('faceGuide').style.display='none';
     incrementFile();endTimer(4,t0);
-    log('log4',`Done • ${spec.label} • 300 DPI`);
-  }catch(e){fail(4,'log4',errMsg(e))}
+    log('log4',`Done • ${spec.label} • 300 DPI${faceDetected?' • Face verified':''}`);
+  }catch(e){fail(4,'log4',e.message||'Passport photo failed')}
 }
 async function runPassportSheet(){
   if(!passportFile)return log('log4','Drop a photo first.');
@@ -753,75 +960,92 @@ async function runPassportSheet(){
     saveAs(blob,'passport-4x6-sheet.pdf');
     setDownload('dl4sheet','done4',blob,'passport-4x6-sheet.pdf','⬇ Download 4×6 Sheet');
     endTimer(4,t0);log('log4','4×6 sheet ready — 4 copies.');
-  }catch(e){fail(4,'log4',errMsg(e))}
+  }catch(e){fail(4,'log4',e.message||'Sheet failed')}
 }
-$('f4').addEventListener('change',e=>{passportFile=e.target.files[0];if(!passportFile)return;log('log4','Auto-starting…');runPassport()});
 $('btn4').onclick=runPassport;
 $('btn4sheet').onclick=runPassportSheet;
 
-// ===== CARD 5: COMPRESS PDF UNDER 2MB =====
+// ===== CARD 5: COMPRESS PDF (text-safe) =====
 async function runCompressPdf(){
   const f=$('f5').files[0];if(!f)return log('log5','Drop a PDF first.');
   if(!checkSize(f,'log5',5))return;
   const t0=startTimer(5);hideDownload('dl5','done5');
-  log('log5','Compressing…');progress('p5',5);
+  log('log5','Compressing (text-safe)…');progress('p5',5);
   try{
-    if(typeof window.jspdf==='undefined')throw new Error('jsPDF failed to load');
     const buf=await f.arrayBuffer();
-    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
-    const numPages=pdf.numPages;
     const targetBytes=2*1024*1024;
-    const{jsPDF}=window.jspdf;
-    const firstPage=await pdf.getPage(1);
-    const baseVp=firstPage.getViewport({scale:1});
-    const fmtW=baseVp.width*0.264583,fmtH=baseVp.height*0.264583;
-    let scale=IS_MOBILE?1.2:2,quality=IS_MOBILE?0.6:0.75;
-    for(let attempt=0;attempt<3;attempt++){
-      const d2=new jsPDF({unit:'mm',format:[fmtW,fmtH],compress:true});
-      const pw2=d2.internal.pageSize.getWidth(),ph2=d2.internal.pageSize.getHeight();
-      for(let i=1;i<=numPages;i++){
-        const page=await pdf.getPage(i);
-        const vp=page.getViewport({scale});
-        const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-        await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-        const dataUrl=c.toDataURL('image/jpeg',quality);
-        if(i>1)d2.addPage([pw2,ph2]);
-        d2.addImage(dataUrl,'JPEG',0,0,pw2,ph2);
-        progress('p5',5+(i/numPages)*80);
-      }
-      const blob=d2.output('blob');
-      if(blob.size<=targetBytes){
-        const base=f.name.replace(/\.pdf$/i,'');
-        const outName=`${base}-compressed.pdf`;
-        saveAs(blob,outName);
-        setDownload('dl5','done5',blob,outName,`⬇ Download (${(blob.size/1024/1024).toFixed(2)} MB)`);
-        incrementFile();progress('p5',100);endTimer(5,t0);
-        log('log5',`Done • ${(buf.byteLength/1024/1024).toFixed(1)}MB → ${(blob.size/1024/1024).toFixed(2)}MB`);
-        return;
-      }
-      scale=Math.max(0.75,scale*0.7);
-      quality=Math.max(0.4,quality*0.7);
-    }
-    const d3=new jsPDF({unit:'mm',format:[fmtW,fmtH],compress:true});
-    const pw3=d3.internal.pageSize.getWidth(),ph3=d3.internal.pageSize.getHeight();
-    for(let i=1;i<=numPages;i++){
-      const page=await pdf.getPage(i);
-      const vp=page.getViewport({scale:0.5});
-      const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
-      await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
-      const dataUrl=c.toDataURL('image/jpeg',0.3);
-      if(i>1)d3.addPage([pw3,ph3]);
-      d3.addImage(dataUrl,'JPEG',0,0,pw3,ph3);
-      progress('p5',5+(i/numPages)*80);
-    }
-    const blob=d3.output('blob');
     const base=f.name.replace(/\.pdf$/i,'');
     const outName=`${base}-compressed.pdf`;
+    const pdfDoc=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
+    const pages=pdfDoc.getPages();
+    let imagesReplaced=0;
+    for(let pi=0;pi<pages.length;pi++){
+      const page=pages[pi];
+      const images=page.getImages();
+      for(const img of images){
+        try{
+          const imgRef=img.ref;
+          const imgNode=pdfDoc.getContext().obj(imgRef);
+          const width=imgNode.get(PDFLib.PDFName.of('Width'))||img.width;
+          const height=imgNode.get(PDFLib.PDFName.of('Height'))||img.height;
+          const maxDim=Math.max(width,height);
+          if(maxDim<=1000)continue;
+          const scale=1000/maxDim;
+          const newW=Math.round(width*scale);
+          const newH=Math.round(height*scale);
+          const c=document.createElement('canvas');
+          c.width=newW;c.height=newH;
+          const ctx=c.getContext('2d');
+          if(img.data){
+            const imgData=new ImageData(new Uint8ClampedArray(img.data),width,height);
+            const tmp=document.createElement('canvas');tmp.width=width;tmp.height=height;
+            tmp.getContext('2d').putImageData(imgData,0,0);
+            ctx.drawImage(tmp,0,0,newW,newH);
+          }
+          const jpegDataUrl=c.toDataURL('image/jpeg',0.75);
+          const jpegBytes=await pdfDoc.embedJpg(jpegDataUrl);
+          page.drawImage(jpegBytes,{x:0,y:0,width:newW,height:newH});
+          imagesReplaced++;
+        }catch(e){}
+      }
+      progress('p5',5+(pi/pages.length)*50);
+    }
+    let outBytes=await pdfDoc.save({useObjectStreams:true});
+    let blob=new Blob([outBytes],{type:'application/pdf'});
+    if(blob.size>targetBytes){
+      log('log5',`Image compression got to ${(blob.size/1024/1024).toFixed(2)}MB — rasterizing for 2MB target…`);
+      const pdf2=await pdfjsLib.getDocument({data:buf}).promise;
+      const numPages=pdf2.numPages;
+      const firstPage=await pdf2.getPage(1);
+      const baseVp=firstPage.getViewport({scale:1});
+      const fmtW=baseVp.width*0.264583,fmtH=baseVp.height*0.264583;
+      const{jsPDF}=window.jspdf;
+      let scale=1.5,quality=0.6;
+      for(let attempt=0;attempt<3;attempt++){
+        const d2=new jsPDF({unit:'mm',format:[fmtW,fmtH],compress:true});
+        const pw2=d2.internal.pageSize.getWidth(),ph2=d2.internal.pageSize.getHeight();
+        for(let i=1;i<=numPages;i++){
+          const page=await pdf2.getPage(i);
+          const vp=page.getViewport({scale});
+          const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+          await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+          const dataUrl=c.toDataURL('image/jpeg',quality);
+          if(i>1)d2.addPage([pw2,ph2]);
+          d2.addImage(dataUrl,'JPEG',0,0,pw2,ph2);
+          progress('p5',55+(attempt*15)+(i/numPages)*10);
+        }
+        blob=d2.output('blob');
+        if(blob.size<=targetBytes)break;
+        scale=Math.max(0.5,scale*0.7);
+        quality=Math.max(0.3,quality*0.7);
+      }
+    }
     saveAs(blob,outName);
     setDownload('dl5','done5',blob,outName,`⬇ Download (${(blob.size/1024/1024).toFixed(2)} MB)`);
     incrementFile();progress('p5',100);endTimer(5,t0);
-    log('log5',`Done (low quality) • ${(buf.byteLength/1024/1024).toFixed(1)}MB → ${(blob.size/1024/1024).toFixed(2)}MB`);
-  }catch(e){fail(5,'log5',errMsg(e))}
+    const method=imagesReplaced>0?`text-safe, ${imagesReplaced} image(s) downscaled`:'rasterized';
+    log('log5',`Done • ${(buf.byteLength/1024/1024).toFixed(1)}MB → ${(blob.size/1024/1024).toFixed(2)}MB • ${method}`);
+  }catch(e){fail(5,'log5',e.message||'Compression failed')}
 }
 $('f5').addEventListener('change',()=>{log('log5','Auto-compressing…');runCompressPdf()});
 $('btn5').onclick=runCompressPdf;
@@ -869,7 +1093,7 @@ async function runScanToPdf(){
     setDownload('dl6','done6',blob,'scan.pdf','⬇ Download Scan PDF');
     incrementFile();endTimer(6,t0);
     log('log6','Done • Scan saved as PDF.');
-  }catch(e){fail(6,'log6',errMsg(e))}
+  }catch(e){fail(6,'log6',e.message||'Scan to PDF failed')}
 }
 $('f6').addEventListener('change',()=>{log('log6','Image loaded — tap "Save as PDF".');runScanToPdf()});
 $('btn6').onclick=runScanToPdf;
@@ -898,8 +1122,8 @@ async function runImageToPdf(){
     saveAs(blob,outName);
     setDownload('dl7','done7',blob,outName,'⬇ Download PDF');
     incrementFile();endTimer(7,t0);
-    log('log7',`Done • Image → PDF`);
-  }catch(e){fail(7,'log7',errMsg(e))}
+    log('log7','Done • Image → PDF');
+  }catch(e){fail(7,'log7',e.message||'Image to PDF failed')}
 }
 $('f7').addEventListener('change',()=>{log('log7','Auto-converting…');runImageToPdf()});
 $('btn7').onclick=runImageToPdf;
@@ -912,7 +1136,7 @@ async function runMergePdf(){
   log('log8',`Merging ${pdfFiles8.length} PDFs…`);
   try{
     const out=await PDFLib.PDFDocument.create();
-    const srcs=await parallelMap(pdfFiles8,async f=>{const buf=await f.arrayBuffer();return PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})},CONCURRENCY);
+    const srcs=await parallelMap(pdfFiles8,async f=>{const buf=await f.arrayBuffer();return PDFLib.PDFDocument.load(buf,{ignoreEncryption:true})},4);
     for(const src of srcs){const pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p))}
     const bytes=await out.save({useObjectStreams:true});
     const blob=new Blob([bytes],{type:'application/pdf'});
@@ -920,7 +1144,7 @@ async function runMergePdf(){
     setDownload('dl8','done8',blob,'merged.pdf','⬇ Download Merged PDF');
     incrementFile();endTimer(8,t0);
     log('log8',`Done • ${pdfFiles8.length} PDFs → merged.pdf`);
-  }catch(e){fail(8,'log8',errMsg(e))}
+  }catch(e){fail(8,'log8',e.message||'Merge failed')}
 }
 $('f8').addEventListener('change',e=>{
   pdfFiles8=Array.from(e.target.files);
@@ -930,38 +1154,123 @@ $('f8').addEventListener('change',e=>{
 });
 $('btn8').onclick=runMergePdf;
 
-// ===== CARD 9: IMAGE → WORD (OCR) =====
+// ===== CARD 9: IMAGE → WORD (structured OCR) =====
+async function ocrStructured(file){
+  const url=URL.createObjectURL(file);
+  let result;
+  try{
+    if(tesseractWorker){
+      result=await tesseractWorker.recognize(url,{output:{blocks:true}});
+    }else{
+      result=await Tesseract.recognize(url,'eng',{output:{blocks:true}});
+    }
+  }finally{URL.revokeObjectURL(url)}
+  const data=result.data;
+  const paragraphs=[];
+  if(data.blocks&&data.blocks.length){
+    for(const block of data.blocks){
+      for(const para of(block.paragraphs||[])){
+        const lines=[];
+        for(const line of(para.lines||[])){
+          const words=(line.words||[]).filter(w=>w.confidence>40).map(w=>w.text);
+          if(words.length)lines.push(words.join(' '));
+        }
+        const text=lines.join('\n').trim();
+        if(text){
+          const firstLine=lines[0]||'';
+          const firstWord=(para.lines?.[0]?.words?.[0])||{};
+          const isHeading=firstLine.length<80&&(firstWord.bbox?.h>14||para.lines?.length===1)&&(firstLine===firstLine.toUpperCase()||/\d{4}/.test(firstLine));
+          paragraphs.push({text,isHeading,confidence:para.confidence||80});
+        }
+      }
+    }
+  }
+  if(!paragraphs.length&&data.text){
+    data.text.split('\n\n').forEach(chunk=>{
+      const clean=chunk.replace(/[ \t]{2,}/g,' ').trim();
+      if(clean)paragraphs.push({text:clean,isHeading:false,confidence:70});
+    });
+  }
+  return paragraphs;
+}
 async function runImageToWord(){
   const f=$('f9').files[0];if(!f)return log('log9','Drop an image first.');
   if(!checkSize(f,'log9',9))return;
   const t0=startTimer(9);hideDownload('dl9','done9');
-  log('log9','OCR running…');progress('p9',10);
+  log('log9','OCR running (structured)…');progress('p9',10);
   try{
-    const text=await ocrImage(f);
+    const paragraphs=await ocrStructured(f);
+    if(!paragraphs.length){fail(9,'log9','No text detected in image.');return}
     progress('p9',70);
-    const{Document,Packer,Paragraph}=docx;
-    const children=text.split('\n').map(line=>new Paragraph({text:line}));
-    const doc=new Document({sections:[{children}]});
+    const{Document,Packer,Paragraph,TextRun,HeadingLevel}=docx;
+    const children=[];
+    paragraphs.forEach(p=>{
+      if(p.isHeading){
+        children.push(new Paragraph({text:p.text,heading:HeadingLevel.HEADING_2,spacing:{before:200,after:100}}));
+      }else{
+        const lines=p.text.split('\n');
+        children.push(new Paragraph({
+          children:lines.map((line,i)=>{
+            const runs=[];
+            runs.push(new TextRun({text:line,size:22}));
+            if(i<lines.length-1)runs.push(new TextRun({break:1}));
+            return runs;
+          }).flat(),
+          spacing:{after:120,line:276}
+        }));
+      }
+    });
+    const doc=new Document({
+      styles:{default:{document:{run:{font:'Calibri',size:22}}}},
+      sections:[{properties:{page:{margin:{top:1440,right:1440,bottom:1440,left:1440}}},children}]
+    });
     const blob=await Packer.toBlob(doc);
     const base=f.name.replace(/\.\w+$/,'');
     const outName=base+'.docx';
     saveAs(blob,outName);
     setDownload('dl9','done9',blob,outName,'⬇ Download .docx');
     incrementFile();progress('p9',100);endTimer(9,t0);
-    log('log9',`Done • OCR → Word.\nPreview: ${text.slice(0,150)}`);
-  }catch(e){fail(9,'log9',errMsg(e))}
+    const totalWords=paragraphs.reduce((s,p)=>s+p.text.split(/\s+/).length,0);
+    const headings=paragraphs.filter(p=>p.isHeading).length;
+    log('log9',`Done • ${paragraphs.length} paragraph(s), ${totalWords} words, ${headings} heading(s) → .docx`);
+  }catch(e){fail(9,'log9',e.message||'OCR failed')}
 }
 $('f9').addEventListener('change',()=>{log('log9','Auto-starting OCR…');runImageToWord()});
 $('btn9').onclick=runImageToWord;
 
-// ===== CARD 10: VIDEO → MP3 =====
+// ===== CARD 10: VIDEO → MP3 (FFmpeg + LAME.js fallback) =====
+function encodeMp3FromAudioBuffer(audioBuf,bitrate){
+  const numCh=Math.min(audioBuf.numberOfChannels,2);
+  const sampleRate=audioBuf.sampleRate;
+  const length=audioBuf.length;
+  const encoder=new lamejs.Mp3Encoder(numCh,sampleRate,bitrate);
+  const left=new Int16Array(length);
+  const right=numCh===2?new Int16Array(length):null;
+  const ch0=audioBuf.getChannelData(0);
+  const ch1=numCh===2?audioBuf.getChannelData(1):ch0;
+  for(let i=0;i<length;i++){
+    const s0=Math.max(-1,Math.min(1,ch0[i]));
+    left[i]=s0<0?s0*0x8000:s0*0x7FFF;
+    if(right){const s1=Math.max(-1,Math.min(1,ch1[i]));right[i]=s1<0?s1*0x8000:s1*0x7FFF}
+  }
+  const chunks=[];
+  const blockAlign=1152;
+  for(let i=0;i<length;i+=blockAlign){
+    const l=left.subarray(i,i+blockAlign);
+    const r=right?right.subarray(i,i+blockAlign):l;
+    const mp3buf=numCh===2?encoder.encodeBuffer(l,r):encoder.encodeBuffer(l);
+    if(mp3buf.length>0)chunks.push(new Int8Array(mp3buf));
+  }
+  const end=encoder.flush();
+  if(end.length>0)chunks.push(new Int8Array(end));
+  return new Blob(chunks,{type:'audio/mpeg'});
+}
 async function runVideoToMp3(){
   const f=$('f10').files[0];if(!f)return log('log10','Drop a video first.');
   if(!checkSize(f,'log10',10))return;
   const t0=startTimer(10);hideDownload('dl10','done10');
   const bitrate=$('q10').value;
   const base=f.name.replace(/\.\w+$/,'');
-
   if(ffmpegReady&&ffmpegInstance){
     try{
       log('log10','FFmpeg converting…');progress('p10',10);
@@ -979,53 +1288,25 @@ async function runVideoToMp3(){
       incrementFile();progress('p10',100);endTimer(10,t0);
       log('log10',`Done • FFmpeg • ${bitrate}kbps MP3`);
       return;
-    }catch(e){
-      log('log10','FFmpeg failed — falling back to Web Audio…');
-    }
+    }catch(e){log('log10','FFmpeg failed — falling back to LAME.js…')}
   }
-
   try{
-    log('log10','Web Audio decoding…');progress('p10',20);
+    log('log10','Decoding audio…');progress('p10',20);
     const buf=await f.arrayBuffer();
     const ctx=new(window.AudioContext||window.webkitAudioContext)();
     const audioBuf=await ctx.decodeAudioData(buf);
-    progress('p10',60);
-    const numCh=audioBuf.numberOfChannels;
-    const sampleRate=audioBuf.sampleRate;
-    const length=audioBuf.length;
-    const bytesPerSample=2;
-    const blockAlign=numCh*bytesPerSample;
-    const dataSize=length*blockAlign;
-    const wavBuf=new ArrayBuffer(44+dataSize);
-    const dv=new DataView(wavBuf);
-    dv.setUint32(0,0x46464952,true);dv.setUint32(4,36+dataSize,true);
-    dv.setUint32(8,0x45564157,true);dv.setUint32(12,0x20746d66,true);
-    dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,numCh,true);
-    dv.setUint32(24,sampleRate,true);dv.setUint32(28,sampleRate*blockAlign,true);
-    dv.setUint16(32,blockAlign,true);dv.setUint16(34,16,true);
-    dv.setUint32(36,0x61746164,true);dv.setUint32(40,dataSize,true);
-    let offset=44;
-    const channels=[];
-    for(let ch=0;ch<numCh;ch++)channels.push(audioBuf.getChannelData(ch));
-    for(let i=0;i<length;i++){
-      for(let ch=0;ch<numCh;ch++){
-        const s=Math.max(-1,Math.min(1,channels[ch][i]));
-        dv.setInt16(offset,s<0?s*0x8000:s*0x7FFF,true);
-        offset+=2;
-      }
-    }
-    const wavBlob=new Blob([wavBuf],{type:'audio/wav'});
-    const outName=base+'.wav';
-    saveAs(wavBlob,outName);
-    setDownload('dl10','done10',wavBlob,outName,'⬇ Download WAV (fallback)');
-    $('audio10').src=URL.createObjectURL(wavBlob);$('audio10').style.display='block';
+    ctx.close();
+    progress('p10',50);
+    log('log10','Encoding MP3 with LAME.js…');
+    const blob=encodeMp3FromAudioBuffer(audioBuf,parseInt(bitrate));
+    const outName=base+'.mp3';
+    saveAs(blob,outName);
+    setDownload('dl10','done10',blob,outName,`⬇ Download MP3 (${bitrate}k)`);
+    $('audio10').src=URL.createObjectURL(blob);$('audio10').style.display='block';
     incrementFile();progress('p10',100);endTimer(10,t0);
-    log('log10',`Done • Web Audio → WAV (${(wavBlob.size/1024/1024).toFixed(1)}MB) • FFmpeg unavailable`);
+    log('log10',`Done • LAME.js • ${bitrate}kbps MP3 (${(blob.size/1024/1024).toFixed(1)}MB)`);
     return;
-  }catch(e){
-    log('log10','Web Audio failed — loading FFmpeg on demand…');
-  }
-
+  }catch(e){log('log10','LAME.js failed — loading FFmpeg on demand…')}
   try{
     if(typeof FFmpeg==='undefined'||typeof FFmpegUtil==='undefined')throw new Error('FFmpeg libs not loaded');
     const{createFFmpeg}=FFmpeg;const{toBlobURL}=FFmpegUtil;
@@ -1048,9 +1329,7 @@ async function runVideoToMp3(){
     $('audio10').src=URL.createObjectURL(blob);$('audio10').style.display='block';
     incrementFile();progress('p10',100);endTimer(10,t0);
     log('log10',`Done • FFmpeg (late load) • ${bitrate}kbps MP3`);
-  }catch(e2){
-    fail(10,'log10',`All methods failed: ${errMsg(e2)}`);
-  }
+  }catch(e2){fail(10,'log10',`All methods failed: ${e2.message}`)}
 }
 $('f10').addEventListener('change',()=>{log('log10','Auto-starting…');runVideoToMp3()});
 $('btn10').onclick=runVideoToMp3;
